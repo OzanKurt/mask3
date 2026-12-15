@@ -1,0 +1,154 @@
+{
+    "name": "@ozankurt/mask3",
+    "version": "0.1.0",
+    "description": "Dependency-free input masks with built-in validation: pattern, number, currency, date, IBAN, card, TCKN and more. Typed values, caret-safe editing, native form validation, adapters for every stack.",
+    "type": "module",
+    "license": "MIT",
+    "author": "Ozan Kurt",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./form": {
+            "types": "./dist/form.d.ts",
+            "default": "./dist/form.js"
+        },
+        "./select3": {
+            "types": "./dist/select3.d.ts",
+            "default": "./dist/select3.js"
+        },
+        "./tel3": {
+            "types": "./dist/tel3.d.ts",
+            "default": "./dist/tel3.js"
+        },
+        "./auto": {
+            "types": "./dist/auto.d.ts",
+            "default": "./dist/auto.js"
+        },
+        "./react": {
+            "types": "./dist/frameworks/react.d.ts",
+            "default": "./dist/frameworks/react.js"
+        },
+        "./vue": {
+            "types": "./dist/frameworks/vue.d.ts",
+            "default": "./dist/frameworks/vue.js"
+        },
+        "./alpine": {
+            "types": "./dist/frameworks/alpine.d.ts",
+            "default": "./dist/frameworks/alpine.js"
+        },
+        "./svelte": {
+            "types": "./dist/frameworks/svelte.d.ts",
+            "default": "./dist/frameworks/svelte.js"
+        },
+        "./jquery": {
+            "types": "./dist/frameworks/jquery.d.ts",
+            "default": "./dist/frameworks/jquery.js"
+        },
+        "./angular": {
+            "types": "./dist/frameworks/angular/index.d.ts",
+            "default": "./dist/frameworks/angular/index.js"
+        },
+        "./global": "./dist/mask3.global.js",
+        "./css": {
+            "types": "./dist/css.d.ts",
+            "default": "./src/mask3.css"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "src/mask3.css",
+        "README.md",
+        "LICENSE"
+    ],
+    "sideEffects": [
+        "*.css",
+        "./dist/auto.js",
+        "./dist/frameworks/jquery.js",
+        "./dist/mask3.global.js"
+    ],
+    "keywords": [
+        "input-mask",
+        "mask",
+        "imask",
+        "inputmask",
+        "format",
+        "validation",
+        "iban",
+        "credit-card",
+        "tckn",
+        "currency",
+        "date",
+        "react",
+        "vue",
+        "angular",
+        "svelte",
+        "alpine",
+        "jquery",
+        "laravel",
+        "no-dependencies"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/OzanKurt/mask3.git"
+    },
+    "scripts": {
+        "build": "tsup && node scripts/build-angular.mjs && node scripts/copy-assets.mjs && node scripts/size.mjs",
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit"
+    },
+    "peerDependencies": {
+        "@angular/core": ">=17",
+        "@angular/forms": ">=17",
+        "alpinejs": "^3.0.0",
+        "jquery": ">=3",
+        "react": ">=17",
+        "vue": "^3.0.0"
+    },
+    "peerDependenciesMeta": {
+        "@angular/core": {
+            "optional": true
+        },
+        "@angular/forms": {
+            "optional": true
+        },
+        "alpinejs": {
+            "optional": true
+        },
+        "jquery": {
+            "optional": true
+        },
+        "react": {
+            "optional": true
+        },
+        "vue": {
+            "optional": true
+        }
+    },
+    "devDependencies": {
+        "@angular/common": "^21.2.27",
+        "@angular/compiler": "^21.2.27",
+        "@angular/compiler-cli": "^21.2.27",
+        "@angular/core": "^21.2.27",
+        "@angular/forms": "^21.2.27",
+        "@angular/platform-browser": "^21.2.27",
+        "@types/jquery": "^4.0.1",
+        "@types/react": "^18.3.33",
+        "alpinejs": "^3.17.6",
+        "jquery": "^4.1.0",
+        "jsdom": "^29.1.1",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "rxjs": "^7.8.2",
+        "tslib": "^2.9.1",
+        "tsup": "^9.0.0",
+        "typescript": "~6.0.3",
+        "vitest": "^5.1.2",
+        "vue": "^3.5.47"
+    }
+}

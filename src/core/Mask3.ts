@@ -1,0 +1,354 @@
+import { defaultLocale, messagesFor } from '../i18n';
+import type { CheckResult, Conformed, ErrorCode, MaskInput, Mask3Events, Mask3Options, Messages } from '../types';
+import { evaluate } from './api';
+import { createMasker, type Masker } from './masker';
+
+type Field = HTMLInputElement | HTMLTextAreaElement;
+type Handler<T> = (payload: T) => void;
+
+const instances = new WeakMap<Element, Mask3>();
+
+const DEFAULTS = {
+    eager: true,
+    placeholder: true,
+    placeholderChar: '_',
+    validate: true,
+    clearIncomplete: false,
+};
+
+/** Index in `c.value` right after its k-th slot character (k = 0: after the leading literals). */
+function afterSlot(c: Conformed, k: number): number {
+    if (k === 0) {
+        let i = 0;
+        while (i < c.value.length && !c.slots[i]) i++;
+        return i;
+    }
+    let seen = 0;
+    for (let i = 0; i < c.value.length; i++) if (c.slots[i] && ++seen === k) return i + 1;
+    return c.value.length;
+}
+
+const slotCount = (c: Conformed): number => c.slots.filter(Boolean).length;
+
+/** Literal characters after the last slot (what the user typed or eager inserted). */
+function trailingLits(c: Conformed): number {
+    let n = 0;
+    for (let i = c.value.length - 1; i >= 0 && !c.slots[i]; i--) n++;
+    return slotCount(c) ? n : 0;
+}
+
+/**
+ * A mask on one input or textarea. Reformats on every edit, keeps the caret where the user expects it,
+ * and reports validity through the Constraint Validation API.
+ */
+export class Mask3 {
+    readonly el: Field;
+    private opts: Mask3Options & typeof DEFAULTS;
+    private m!: Masker;
+    private messages!: Messages;
+    private last: Conformed = { value: '', slots: [], complete: false, rejected: 0 };
+    private res!: CheckResult;
+    private touched = false;
+    private applying = false;
+    private composing = false;
+    private hidden: HTMLInputElement | null = null;
+    private origPlaceholder: string | null;
+    private origInputMode: string | null;
+    private cleanups: Array<() => void> = [];
+    private handlers = new Map<keyof Mask3Events, Set<Handler<never>>>();
+
+    /** The instance on an element, if any. */
+    static get(el: Element | null): Mask3 | undefined {
+        return el ? instances.get(el) : undefined;
+    }
+
+    constructor(el: Field, options: Mask3Options) {
+        if (!el || !('value' in el)) throw new Error('mask3: target must be an <input> or <textarea>.');
+        if (!options || options.mask === undefined || options.mask === null || options.mask === '') throw new Error('mask3: the "mask" option is required, e.g. { mask: "999-999" } or { mask: "iban" }.');
+        instances.get(el)?.destroy();
+        this.el = el;
+        this.opts = { ...DEFAULTS, ...normalizeOptions(options) };
+        this.origPlaceholder = el.getAttribute('placeholder');
+        this.origInputMode = el.getAttribute('inputmode');
+        this.build();
+
+        const on = <K extends keyof HTMLElementEventMap>(target: EventTarget, type: K, fn: (e: HTMLElementEventMap[K]) => void, capture = false): void => {
+            target.addEventListener(type, fn as EventListener, capture);
+            this.cleanups.push(() => target.removeEventListener(type, fn as EventListener, capture));
+        };
+        on(el, 'beforeinput', (e) => this.onBeforeInput(e));
+        // Capture: run before x-model, v-model and other input listeners so they read the masked value.
+        on(el, 'input', (e) => this.onInput(e as InputEvent), true);
+        on(el, 'compositionstart', () => (this.composing = true));
+        on(el, 'compositionend', () => {
+            this.composing = false;
+            this.applyText(el.value, el.selectionStart ?? el.value.length, false, true);
+        });
+        on(el, 'blur', () => this.onBlur());
+        on(el, 'invalid', () => {
+            this.touched = true;
+            this.renderValidity();
+        });
+        const form = el.form;
+        if (form) on(form, 'reset', () => setTimeout(() => this.reset()));
+
+        this.applyText(el.value, el.value.length, false, false);
+        instances.set(el, this);
+    }
+
+    private build(): void {
+        const locale = this.opts.locale ?? defaultLocale();
+        this.m = createMasker(this.opts.mask, locale);
+        this.messages = messagesFor(locale, this.opts.messages);
+        const el = this.el;
+        if (this.origPlaceholder === null) {
+            const tpl = this.opts.placeholder ? this.m.template(this.opts.placeholderChar) : '';
+            if (tpl) el.setAttribute('placeholder', tpl);
+            else el.removeAttribute('placeholder');
+        }
+        if (this.origInputMode === null) el.setAttribute('inputmode', this.m.inputMode);
+        if (this.opts.hiddenName) {
+            if (!this.hidden) {
+                this.hidden = el.ownerDocument.createElement('input');
+                this.hidden.type = 'hidden';
+                el.after(this.hidden);
+            }
+            this.hidden.name = this.opts.hiddenName;
+        } else if (this.hidden) {
+            this.hidden.remove();
+            this.hidden = null;
+        }
+    }
+
+    private onBeforeInput(e: InputEvent): void {
+        if (this.composing || e.isComposing) return;
+        const el = this.el;
+        const start = el.selectionStart ?? 0;
+        const end = el.selectionEnd ?? start;
+        const type = e.inputType;
+        // Backspace or Delete on a literal removes the nearest slot character instead of getting stuck.
+        if ((type === 'deleteContentBackward' || type === 'deleteContentForward') && start === end && el.value === this.last.value) {
+            const back = type === 'deleteContentBackward';
+            const idx = back ? start - 1 : start;
+            if (idx < 0 || idx >= el.value.length || this.last.slots[idx]) return;
+            let j = idx;
+            while (j >= 0 && j < el.value.length && !this.last.slots[j]) j += back ? -1 : 1;
+            if (j < 0 || j >= el.value.length) return;
+            e.preventDefault();
+            this.applyText(el.value.slice(0, j) + el.value.slice(j + 1), j, true, true);
+            return;
+        }
+        // Numbers: "." and "," both mean the locale's decimal separator.
+        const radix = this.m.radix;
+        if (radix && type === 'insertText' && (e.data === '.' || e.data === ',') && e.data !== radix) {
+            e.preventDefault();
+            this.applyText(el.value.slice(0, start) + radix + el.value.slice(end), start + 1, false, true);
+        }
+    }
+
+    private onInput(e: InputEvent): void {
+        if (this.applying || this.composing || e.isComposing) return;
+        const el = this.el;
+        this.applyText(el.value, el.selectionStart ?? el.value.length, !!e.inputType?.startsWith('delete'), true);
+    }
+
+    private onBlur(): void {
+        this.touched = true;
+        if (this.opts.clearIncomplete && !this.res.complete && this.res.value !== '') this.applyText('', 0, true, true);
+        else if (this.m.blur && this.res.value !== '') {
+            const v = this.m.blur(this.last);
+            if (v !== this.el.value) this.applyText(v, v.length, true, true);
+        }
+        this.renderValidity();
+    }
+
+    /** Conform `text`, write it back, place the caret and update validity. */
+    private applyText(text: string, caret: number, deleting: boolean, fromUser: boolean): void {
+        const el = this.el;
+        const eager = this.opts.eager && !deleting;
+        const c = this.m.conform(text, eager);
+        // Deleting "(532) 1" back to "(532) " should not leave the ") " behind.
+        if (deleting && !c.complete) {
+            let n = c.value.length;
+            while (n > 0 && !c.slots[n - 1]) n--;
+            if (n < c.value.length && c.slots.some(Boolean)) {
+                c.value = c.value.slice(0, n);
+                c.slots = c.slots.slice(0, n);
+            }
+        }
+        const unmasked = this.m.unmask(c);
+        if (fromUser && !this.m.accept(c, unmasked)) {
+            this.write(this.last.value, Math.min(caret - 1, this.last.value.length));
+            this.emit('reject', { input: text });
+            return;
+        }
+        if (fromUser && c.rejected && c.value === this.last.value) this.emit('reject', { input: text });
+
+        const prefix = this.m.conform(text.slice(0, caret), eager && this.m.eagerCaret);
+        let pos = Math.min(afterSlot(c, slotCount(prefix)), c.value.length);
+        for (let t = trailingLits(prefix); t > 0 && pos < c.value.length && !c.slots[pos]; t--) pos++;
+        if (!slotCount(prefix)) pos = Math.min(prefix.value.length, c.value.length);
+
+        const changed = c.value !== this.last.value || !this.res;
+        this.last = c;
+        this.write(c.value, pos);
+        const wasComplete = this.res?.complete ?? false;
+        const prevError = this.res?.error;
+        this.res = evaluate(this.m, c, this.messages);
+        if (this.hidden) this.hidden.value = this.res.unmasked;
+        this.renderValidity();
+        if (prevError !== this.res.error || !fromUser) this.emit('validate', { valid: this.res.valid, error: this.res.error, message: this.res.message });
+        if (changed) {
+            const { value, unmasked: u, typed, complete } = this.res;
+            this.emit('accept', { value, unmasked: u, typed, complete });
+            if (complete && !wasComplete) this.emit('complete', { value, unmasked: u, typed });
+        }
+    }
+
+    private write(value: string, caret: number): void {
+        const el = this.el;
+        this.applying = true;
+        if (el.value !== value) el.value = value;
+        if (el.ownerDocument.activeElement === el) el.setSelectionRange(caret, caret);
+        this.applying = false;
+    }
+
+    private renderValidity(): void {
+        if (!this.opts.validate) return;
+        const el = this.el;
+        el.setCustomValidity(this.res.message);
+        // aria-invalid only after the user left the field (or a submit was tried), so typing is not shouted at.
+        if (this.touched && !el.validity.valid) el.setAttribute('aria-invalid', 'true');
+        else el.removeAttribute('aria-invalid');
+    }
+
+    private reset(): void {
+        this.touched = false;
+        this.applyText(this.el.value, this.el.value.length, false, false);
+    }
+
+    private emit<K extends keyof Mask3Events>(name: K, payload: Mask3Events[K]): void {
+        this.handlers.get(name)?.forEach((fn) => (fn as Handler<Mask3Events[K]>)(payload));
+        this.el.dispatchEvent(new CustomEvent(`mask3:${name}`, { bubbles: true, detail: payload }));
+    }
+
+    /** Listen to accept, complete, reject or validate. Returns an unsubscribe function. */
+    on<K extends keyof Mask3Events>(name: K, fn: Handler<Mask3Events[K]>): () => void {
+        let set = this.handlers.get(name);
+        if (!set) this.handlers.set(name, (set = new Set()));
+        set.add(fn as Handler<never>);
+        return () => set.delete(fn as Handler<never>);
+    }
+
+    /** Formatted value. Setting it formats the text. */
+    get value(): string {
+        return this.res.value;
+    }
+    set value(v: string) {
+        this.applyText(String(v ?? ''), String(v ?? '').length, false, false);
+    }
+
+    /** Value for storage: digits, ISO date, plain decimal. Setting it formats a stored value. */
+    get unmaskedValue(): string {
+        return this.res.unmasked;
+    }
+    set unmaskedValue(v: string) {
+        const text = this.m.fromUnmasked(String(v ?? ''));
+        this.applyText(text, text.length, false, false);
+        if (this.m.blur && text) this.applyText(this.m.blur(this.last), this.el.value.length, true, false);
+    }
+
+    /** number for number masks, Date for dates, string otherwise; null when empty. */
+    get typedValue(): unknown {
+        return this.res.typed;
+    }
+
+    /** Extra facts, e.g. `{ brand: 'visa' }` for cards, `{ country: 'TR' }` for IBAN. */
+    get meta(): Record<string, unknown> {
+        return this.res.meta;
+    }
+
+    get error(): ErrorCode | null {
+        return this.res.error;
+    }
+
+    /** Localized message for the current error, '' when valid. */
+    get message(): string {
+        return this.res.message;
+    }
+
+    /** Snapshot of value, unmasked, typed, complete, valid, error, message and meta. */
+    get state(): CheckResult {
+        return { ...this.res };
+    }
+
+    isComplete(): boolean {
+        return this.res.complete;
+    }
+
+    /** Empty counts as valid; combine with the input's `required` attribute. */
+    isValid(): boolean {
+        return this.res.valid;
+    }
+
+    /** Validate now and show the result (aria-invalid), as a submit would. */
+    validate(): CheckResult {
+        this.touched = true;
+        this.renderValidity();
+        return this.state;
+    }
+
+    /** Plain-language summary of what the mask accepts. */
+    describe(): string {
+        return this.m.describe();
+    }
+
+    /** Change options (mask included); the current text is reformatted. */
+    update(options: Partial<Mask3Options>): void {
+        this.opts = { ...this.opts, ...(options.mask !== undefined ? normalizeOptions(options as Mask3Options) : options) };
+        this.build();
+        this.applyText(this.el.value, this.el.value.length, false, false);
+    }
+
+    destroy(): void {
+        this.cleanups.forEach((fn) => fn());
+        this.cleanups = [];
+        this.handlers.clear();
+        this.hidden?.remove();
+        const el = this.el;
+        if (this.origPlaceholder === null) el.removeAttribute('placeholder');
+        else el.setAttribute('placeholder', this.origPlaceholder);
+        if (this.origInputMode === null) el.removeAttribute('inputmode');
+        if (this.opts.validate) el.setCustomValidity('');
+        el.removeAttribute('aria-invalid');
+        instances.delete(el);
+    }
+}
+
+const CONTROLLER_KEYS = ['locale', 'messages', 'eager', 'placeholder', 'placeholderChar', 'validate', 'clearIncomplete', 'hiddenName'] as const;
+
+/**
+ * Options may be flat: `{ mask: 'currency', currency: 'TRY', hiddenName: 'price' }`.
+ * Controller keys stay; every other key goes to the mask spec (the locale goes to both).
+ */
+export function normalizeOptions(options: Mask3Options | MaskInput): Mask3Options {
+    if (typeof options === 'string' || Array.isArray(options)) return { mask: options };
+    const o = options as unknown as Record<string, unknown>;
+    if (!('mask' in o)) throw new Error('mask3: options need a "mask", e.g. { mask: "999-999" } or { mask: "iban" }.');
+    const ctrl: Record<string, unknown> = {};
+    const spec: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(o)) {
+        if ((CONTROLLER_KEYS as readonly string[]).includes(k)) ctrl[k] = v;
+        else spec[k] = v;
+    }
+    if (Object.keys(spec).length === 1) return { ...ctrl, mask: o.mask } as Mask3Options;
+    if (ctrl.locale !== undefined) spec.locale = ctrl.locale;
+    return { ...ctrl, mask: spec } as unknown as Mask3Options;
+}
+
+/** Mask an input. `target` is a selector or element; `options` may be just the mask: `createMask3('#iban', 'iban')`. */
+export function createMask3(target: string | Element, options: Mask3Options | MaskInput): Mask3 {
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!el) throw new Error(`mask3: no element found for ${String(target)}.`);
+    return new Mask3(el as Field, normalizeOptions(options));
+}
