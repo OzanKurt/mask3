@@ -27,6 +27,13 @@ export interface Masker {
     blur?(c: Conformed): string;
     template(ch: string): string;
     describe(): string;
+    /** Typing in the middle replaces the next slot. */
+    overwrite: boolean;
+    autocomplete?: string;
+    /** ArrowUp / ArrowDown: the new unmasked value, or null when the mask has no steps. */
+    step?(unmasked: string, dir: 1 | -1): string | null;
+    /** Rewrite pasted text before it is conformed (numbers in another locale's format). */
+    paste?(text: string): string;
 }
 
 /** A preset turns options (plus the locale) into a spec. */
@@ -64,6 +71,8 @@ function patternMasker(spec: PatternSpec): Masker {
         meta: (u) => (spec.meta ? spec.meta(u) : {}),
         template: (ch) => spec.placeholder ?? template(prog, ch),
         describe: () => spec.description ?? describePattern(spec),
+        overwrite: !!spec.overwrite,
+        autocomplete: spec.autocomplete,
     };
 }
 
@@ -120,6 +129,8 @@ function dynamicMasker(spec: DynamicSpec, locale: string): Masker {
         meta: (u) => (spec.meta ? spec.meta(u) : {}),
         template: (ch) => entries[entries.length - 1]!.masker.template(ch),
         describe: () => spec.description ?? `One of: ${entries.map((e) => e.masker.describe()).join(' | ')}`,
+        overwrite: false,
+        autocomplete: spec.autocomplete,
     };
 }
 

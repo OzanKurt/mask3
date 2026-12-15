@@ -59,6 +59,10 @@ export interface PatternSpec {
     placeholder?: string;
     /** Human and agent readable summary. */
     description?: string;
+    /** Typing in the middle replaces the next character instead of shifting the rest (dates, times). */
+    overwrite?: boolean;
+    /** autocomplete attribute to set when the input has none, e.g. "cc-number". */
+    autocomplete?: string;
 }
 
 /** Number, currency or percent mask. */
@@ -82,6 +86,8 @@ export interface NumberSpec {
     percent?: boolean;
     prefix?: string;
     suffix?: string;
+    /** ArrowUp / ArrowDown change the value by this much. Default 1 (0.01 steps are fine). */
+    step?: number;
     description?: string;
 }
 
@@ -91,6 +97,7 @@ export interface DynamicSpec {
     check?: PatternSpec['check'];
     meta?: PatternSpec['meta'];
     description?: string;
+    autocomplete?: string;
 }
 
 /** Built-in preset names. */
@@ -177,6 +184,10 @@ export interface Mask3Options {
     hiddenName?: string;
     /** Start from a stored value (digits, ISO date, "1234.5") instead of the input's text. */
     unmaskedValue?: string;
+    /** Show the rest of the template inside the value: never (default), while focused, or always. The form still posts the value without it. */
+    showMask?: 'never' | 'focus' | 'always';
+    /** Typing in the middle replaces instead of shifting. Default: the preset's choice (on for dates and times). */
+    overwrite?: boolean;
 }
 
 export interface Messages {
@@ -192,7 +203,7 @@ export interface Messages {
 
 export interface Mask3Events {
     /** Value changed (typing, paste, setValue). */
-    accept: { value: string; unmasked: string; typed: unknown; complete: boolean };
+    accept: { value: string; unmasked: string; typed: unknown; complete: boolean; meta: Record<string, unknown> };
     /** Value became complete. */
     complete: { value: string; unmasked: string; typed: unknown };
     /** A typed or pasted character did not fit. */

@@ -96,6 +96,8 @@ export function dateSpec(kind: Kind, o: DateOptions, locale: string): PatternSpe
         mask,
         blocks,
         placeholder: format.toLowerCase(),
+        overwrite: true,
+        autocomplete: kind === 'expiry' ? 'cc-exp' : undefined,
         params: { min: display(min), max: display(max) },
         unmask: (digits) => {
             const f = fields(digits);
@@ -132,6 +134,7 @@ export function time12Spec(): PatternSpec {
         definitions: { x: { test: /[ap]/i, transform: (c) => c.toUpperCase() } },
         blocks: { hh: { range: [1, 12] }, mm: { range: [0, 59] } },
         placeholder: 'hh:mm am',
+        overwrite: true,
         unmask: (slots) => (slots.length === 5 ? to24(slots) : ''),
         fromUnmasked: (u) => {
             const m = /^(\d{2}):(\d{2})/.exec(u);

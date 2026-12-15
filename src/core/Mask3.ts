@@ -14,7 +14,10 @@ const DEFAULTS = {
     placeholderChar: '_',
     validate: true,
     clearIncomplete: false,
+    showMask: 'never' as 'never' | 'focus' | 'always',
 };
+
+const HISTORY = 100;
 
 /** Index in `c.value` right after its k-th slot character (k = 0: after the leading literals). */
 function afterSlot(c: Conformed, k: number): number {
@@ -55,6 +58,12 @@ export class Mask3 {
     private ownHidden = false;
     private origPlaceholder: string | null;
     private origInputMode: string | null;
+    private origAutocomplete: string | null;
+    /** Exactly what was last written to the input: the value plus the shown template, if any. */
+    private shown = '';
+    private hist: Array<{ v: string; c: number }> = [];
+    private hIdx = -1;
+    private rejectTimer: ReturnType<typeof setTimeout> | undefined;
     private cleanups: Array<() => void> = [];
     private handlers = new Map<keyof Mask3Events, Set<Handler<never>>>();
 
@@ -71,6 +80,7 @@ export class Mask3 {
         this.opts = { ...DEFAULTS, ...normalizeOptions(options) };
         this.origPlaceholder = el.getAttribute('placeholder');
         this.origInputMode = el.getAttribute('inputmode');
+        this.origAutocomplete = el.getAttribute('autocomplete');
         this.build();
 
         const on = <K extends keyof HTMLElementEventMap>(target: EventTarget, type: K, fn: (e: HTMLElementEventMap[K]) => void, capture = false): void => {
@@ -78,12 +88,16 @@ export class Mask3 {
             this.cleanups.push(() => target.removeEventListener(type, fn as EventListener, capture));
         };
         on(el, 'beforeinput', (e) => this.onBeforeInput(e));
+        on(el, 'keydown', (e) => this.onKeyDown(e));
+        on(el, 'focus', () => {
+            if (this.opts.showMask === 'focus') this.write(this.last.value, Math.min(el.selectionStart ?? 0, this.last.value.length));
+        });
         // Capture: run before x-model, v-model and other input listeners so they read the masked value.
         on(el, 'input', (e) => this.onInput(e as InputEvent), true);
         on(el, 'compositionstart', () => (this.composing = true));
         on(el, 'compositionend', () => {
             this.composing = false;
-            this.applyText(el.value, el.selectionStart ?? el.value.length, false, true);
+            this.applyText(this.unfill(el.value), el.selectionStart ?? el.value.length, false, true);
         });
         on(el, 'blur', () => this.onBlur());
         on(el, 'invalid', () => {
@@ -91,10 +105,18 @@ export class Mask3 {
             this.renderValidity();
         });
         const form = el.form;
-        if (form) on(form, 'reset', () => setTimeout(() => this.reset()));
+        if (form) {
+            on(form, 'reset', () => setTimeout(() => this.reset()));
+            // A shown template must not be posted: send the value without it.
+            on(form, 'formdata', (e) => {
+                if (el.name && !el.disabled && this.shown !== this.res.value) e.formData.set(el.name, this.res.value);
+            });
+        }
 
         this.applyText(el.value, el.value.length, false, false);
         if (this.opts.unmaskedValue !== undefined) this.unmaskedValue = this.opts.unmaskedValue;
+        this.hist = [{ v: this.last.value, c: this.last.value.length }];
+        this.hIdx = 0;
         instances.set(el, this);
     }
 
@@ -109,6 +131,10 @@ export class Mask3 {
             else el.removeAttribute('placeholder');
         }
         if (this.origInputMode === null) el.setAttribute('inputmode', this.m.inputMode);
+        if (this.origAutocomplete === null) {
+            if (this.m.autocomplete) el.setAttribute('autocomplete', this.m.autocomplete);
+            else el.removeAttribute('autocomplete');
+        }
         if (this.hidden && this.ownHidden) this.hidden.remove();
         this.hidden = null;
         if (this.opts.hiddenName) {
@@ -131,17 +157,43 @@ export class Mask3 {
         const start = el.selectionStart ?? 0;
         const end = el.selectionEnd ?? start;
         const type = e.inputType;
+        if (type === 'historyUndo' || type === 'historyRedo') {
+            e.preventDefault();
+            this.travel(type === 'historyRedo' ? 1 : -1);
+            return;
+        }
+        const v = this.last.value;
+        const own = el.value === this.shown;
         // Backspace or Delete on a literal removes the nearest slot character instead of getting stuck.
-        if ((type === 'deleteContentBackward' || type === 'deleteContentForward') && start === end && el.value === this.last.value) {
+        if ((type === 'deleteContentBackward' || type === 'deleteContentForward') && start === end && own) {
             const back = type === 'deleteContentBackward';
             const idx = back ? start - 1 : start;
-            if (idx < 0 || idx >= el.value.length || this.last.slots[idx]) return;
+            if (idx < 0 || idx >= v.length || this.last.slots[idx]) return;
             let j = idx;
-            while (j >= 0 && j < el.value.length && !this.last.slots[j]) j += back ? -1 : 1;
-            if (j < 0 || j >= el.value.length) return;
+            while (j >= 0 && j < v.length && !this.last.slots[j]) j += back ? -1 : 1;
+            if (j < 0 || j >= v.length) return;
             e.preventDefault();
-            this.applyText(el.value.slice(0, j) + el.value.slice(j + 1), j, true, true);
+            this.applyText(v.slice(0, j) + v.slice(j + 1), j, true, true);
             return;
+        }
+        // Overwrite mode: a character typed inside the value replaces the next slot character.
+        if ((this.opts.overwrite ?? this.m.overwrite) && type === 'insertText' && e.data && start === end && own && start < v.length) {
+            let j = start;
+            while (j < v.length && !this.last.slots[j]) j++;
+            if (j < v.length) {
+                e.preventDefault();
+                this.applyText(v.slice(0, j) + e.data + v.slice(j + 1), j + 1, false, true);
+                return;
+            }
+        }
+        if (type === 'insertFromPaste' && this.m.paste && own) {
+            const data = e.dataTransfer?.getData('text/plain') ?? e.data;
+            if (data) {
+                e.preventDefault();
+                const text = this.m.paste(data);
+                this.applyText(v.slice(0, start) + text + v.slice(Math.min(end, v.length)), start + text.length, false, true);
+                return;
+            }
         }
         // Numbers: "." and "," both mean the locale's decimal separator.
         const radix = this.m.radix;
@@ -154,7 +206,59 @@ export class Mask3 {
     private onInput(e: InputEvent): void {
         if (this.applying || this.composing || e.isComposing) return;
         const el = this.el;
-        this.applyText(el.value, el.selectionStart ?? el.value.length, !!e.inputType?.startsWith('delete'), true);
+        this.applyText(this.unfill(el.value), el.selectionStart ?? el.value.length, !!e.inputType?.startsWith('delete'), true);
+    }
+
+    private onKeyDown(e: KeyboardEvent): void {
+        const mod = e.ctrlKey || e.metaKey;
+        const k = e.key.toLowerCase();
+        // Our edits replace the input's value, which empties the browser's own undo stack: keep one here.
+        if (mod && !e.altKey && (k === 'z' || k === 'y')) {
+            e.preventDefault();
+            this.travel(k === 'y' || e.shiftKey ? 1 : -1);
+            return;
+        }
+        if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !mod && !e.altKey && this.m.step && !this.el.readOnly) {
+            const u = this.m.step(this.res.unmasked, e.key === 'ArrowUp' ? 1 : -1);
+            if (u === null) return;
+            e.preventDefault();
+            const text = this.m.fromUnmasked(u);
+            this.applyText(text, text.length, false, true);
+        }
+    }
+
+    private travel(dir: 1 | -1): void {
+        const i = this.hIdx + dir;
+        const h = this.hist[i];
+        if (!h) return;
+        this.hIdx = i;
+        this.applyText(h.v, h.c, false, true, false);
+    }
+
+    /** The input's text without the shown template tail (only characters after the caret can still be template). */
+    private unfill(text: string): string {
+        const tail = this.shown.slice(this.last.value.length);
+        if (!tail) return text;
+        const after = text.length - (this.el.selectionEnd ?? text.length);
+        let n = 0;
+        while (n < Math.min(tail.length, after) && text[text.length - 1 - n] === tail[tail.length - 1 - n]) n++;
+        return text.slice(0, text.length - n);
+    }
+
+    /** Value plus the rest of the template when showMask asks for it. */
+    private filler(value: string): string {
+        const mode = this.opts.showMask;
+        if (mode === 'never' || this.m.kind === 'number') return value;
+        if (mode === 'focus' && this.el.ownerDocument.activeElement !== this.el) return value;
+        const tpl = this.m.template(this.opts.placeholderChar);
+        return value.length < tpl.length ? value + tpl.slice(value.length) : value;
+    }
+
+    private flagReject(input: string): void {
+        this.emit('reject', { input });
+        this.el.setAttribute('data-mask3-reject', '');
+        clearTimeout(this.rejectTimer);
+        this.rejectTimer = setTimeout(() => this.el.removeAttribute('data-mask3-reject'), 300);
     }
 
     private onBlur(): void {
@@ -162,13 +266,14 @@ export class Mask3 {
         if (this.opts.clearIncomplete && !this.res.complete && this.res.value !== '') this.applyText('', 0, true, true);
         else if (this.m.blur && this.res.value !== '') {
             const v = this.m.blur(this.last);
-            if (v !== this.el.value) this.applyText(v, v.length, true, true);
+            if (v !== this.res.value) this.applyText(v, v.length, true, true);
         }
+        if (this.opts.showMask === 'focus') this.write(this.last.value, 0);
         this.renderValidity();
     }
 
     /** Conform `text`, write it back, place the caret and update validity. */
-    private applyText(text: string, caret: number, deleting: boolean, fromUser: boolean): void {
+    private applyText(text: string, caret: number, deleting: boolean, fromUser: boolean, record = true): void {
         const el = this.el;
         const eager = this.opts.eager && !deleting;
         const c = this.m.conform(text, eager);
@@ -184,10 +289,10 @@ export class Mask3 {
         const unmasked = this.m.unmask(c);
         if (fromUser && !this.m.accept(c, unmasked)) {
             this.write(this.last.value, Math.min(caret - 1, this.last.value.length));
-            this.emit('reject', { input: text });
+            this.flagReject(text);
             return;
         }
-        if (fromUser && c.rejected && c.value === this.last.value) this.emit('reject', { input: text });
+        if (fromUser && c.rejected && c.value === this.last.value) this.flagReject(text);
 
         const prefix = this.m.conform(text.slice(0, caret), eager && this.m.eagerCaret);
         let pos = Math.min(afterSlot(c, slotCount(prefix)), c.value.length);
@@ -197,6 +302,12 @@ export class Mask3 {
         const changed = c.value !== this.last.value || !this.res;
         this.last = c;
         this.write(c.value, pos);
+        if (changed && record && this.hIdx >= 0) {
+            this.hist = this.hist.slice(0, this.hIdx + 1);
+            this.hist.push({ v: c.value, c: pos });
+            if (this.hist.length > HISTORY) this.hist.shift();
+            this.hIdx = this.hist.length - 1;
+        }
         const wasComplete = this.res?.complete ?? false;
         const prevError = this.res?.error;
         this.res = evaluate(this.m, c, this.messages);
@@ -209,15 +320,17 @@ export class Mask3 {
         if (prevError !== this.res.error || !fromUser) this.emit('validate', { valid: this.res.valid, error: this.res.error, message: this.res.message });
         if (changed) {
             const { value, unmasked: u, typed, complete } = this.res;
-            this.emit('accept', { value, unmasked: u, typed, complete });
+            this.emit('accept', { value, unmasked: u, typed, complete, meta: this.res.meta });
             if (complete && !wasComplete) this.emit('complete', { value, unmasked: u, typed });
         }
     }
 
     private write(value: string, caret: number): void {
         const el = this.el;
+        const shown = this.filler(value);
+        this.shown = shown;
         this.applying = true;
-        if (el.value !== value) el.value = value;
+        if (el.value !== shown) el.value = shown;
         if (el.ownerDocument.activeElement === el) el.setSelectionRange(caret, caret);
         this.applying = false;
     }
@@ -225,7 +338,9 @@ export class Mask3 {
     private renderValidity(): void {
         if (!this.opts.validate) return;
         const el = this.el;
-        el.setCustomValidity(this.res.message);
+        // A shown template hides an empty value from the browser's own `required` check.
+        const missing = el.required && this.res.value === '' && this.shown !== '' ? this.messages.required : '';
+        el.setCustomValidity(this.res.message || missing);
         // aria-invalid only after the user left the field (or a submit was tried), so typing is not shouted at.
         if (this.touched && !el.validity.valid) el.setAttribute('aria-invalid', 'true');
         else el.removeAttribute('aria-invalid');
@@ -234,6 +349,8 @@ export class Mask3 {
     private reset(): void {
         this.touched = false;
         this.applyText(this.el.value, this.el.value.length, false, false);
+        this.hist = [{ v: this.last.value, c: this.last.value.length }];
+        this.hIdx = 0;
     }
 
     private emit<K extends keyof Mask3Events>(name: K, payload: Mask3Events[K]): void {
@@ -316,7 +433,7 @@ export class Mask3 {
     update(options: Partial<Mask3Options>): void {
         this.opts = { ...this.opts, ...(options.mask !== undefined ? normalizeOptions(options as Mask3Options) : options) };
         this.build();
-        this.applyText(this.el.value, this.el.value.length, false, false);
+        this.applyText(this.unfill(this.el.value), this.el.value.length, false, false);
     }
 
     destroy(): void {
@@ -328,13 +445,17 @@ export class Mask3 {
         if (this.origPlaceholder === null) el.removeAttribute('placeholder');
         else el.setAttribute('placeholder', this.origPlaceholder);
         if (this.origInputMode === null) el.removeAttribute('inputmode');
+        if (this.origAutocomplete === null) el.removeAttribute('autocomplete');
+        clearTimeout(this.rejectTimer);
+        el.removeAttribute('data-mask3-reject');
+        if (this.shown !== this.res.value) el.value = this.res.value;
         if (this.opts.validate) el.setCustomValidity('');
         el.removeAttribute('aria-invalid');
         instances.delete(el);
     }
 }
 
-const CONTROLLER_KEYS = ['locale', 'messages', 'eager', 'placeholder', 'placeholderChar', 'validate', 'clearIncomplete', 'hiddenName', 'unmaskedValue'] as const;
+const CONTROLLER_KEYS = ['locale', 'messages', 'eager', 'placeholder', 'placeholderChar', 'validate', 'clearIncomplete', 'hiddenName', 'unmaskedValue', 'showMask', 'overwrite'] as const;
 
 /**
  * Options may be flat: `{ mask: 'currency', currency: 'TRY', hiddenName: 'price' }`.

@@ -53,6 +53,7 @@ const card: PresetFactory = (o) => {
         ],
         check,
         meta: (u) => ({ brand: cardBrand(u) }),
+        autocomplete: 'cc-number',
         description: `Payment card number; layout follows the brand (Amex 4-6-5, Diners 4-6-4, others 4-4-4-4 up to 19 digits)${brands ? `, only ${brands.join(', ')}` : ''}. Luhn checked. meta.brand names the brand.`,
     } satisfies DynamicSpec;
 };
@@ -79,7 +80,7 @@ export const BUILTINS: Record<string, PresetFactory> = {
     expiry: (o, locale) => dateSpec('expiry', o as DateOptions, locale),
     iban,
     card,
-    cvc: () => ({ mask: '999[9]', description: 'Card security code: 3 or 4 digits.' }),
+    cvc: () => ({ mask: '999[9]', autocomplete: 'cc-csc', description: 'Card security code: 3 or 4 digits.' }),
     tckn: tr(11, isTckn, 'T.C. Kimlik No'),
     vkn: tr(10, isVkn, 'Vergi Kimlik No'),
     'plate-tr': () =>

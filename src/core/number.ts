@@ -143,6 +143,37 @@ export function numberMasker(spec: NumberSpec, locale: string): Masker {
             return render(p).value;
         },
         template: () => '',
+        overwrite: false,
+        step: (u, dir) => {
+            const step = spec.step ?? 1;
+            let v = (value(u) ?? 0) + dir * step;
+            // Round away float noise (0.1 + 0.2), then keep inside the bounds.
+            v = Number(v.toFixed(Math.max(r.scale, (String(step).split('.')[1] ?? '').length)));
+            if (r.max !== undefined) v = Math.min(v, r.max);
+            if (r.min !== undefined) v = Math.max(v, r.min);
+            if (!r.signed) v = Math.max(v, 0);
+            return String(Number(v.toFixed(r.scale)));
+        },
+        paste: (text) => {
+            // "1,234.56", "1.234,56" and "1234.56" all mean the same number whatever the locale.
+            const t = text.replace(/[^\d.,\-−]/g, '');
+            const dots = t.split('.').length - 1;
+            const commas = t.split(',').length - 1;
+            let dec: string | null = null;
+            if (dots && commas) dec = t.lastIndexOf('.') > t.lastIndexOf(',') ? '.' : ',';
+            else if (dots + commas === 1) {
+                const sep = dots ? '.' : ',';
+                // One separator followed by exactly three digits is grouping in the locale that groups with it.
+                dec = /[.,]\d{3}$/.test(t) && sep === r.thousands ? null : sep;
+            }
+            if (dots > 1 && !commas) dec = null;
+            if (commas > 1 && !dots) dec = null;
+            const neg = /^[-−]/.test(t);
+            const [int = '', frac = ''] = dec ? [t.slice(0, t.lastIndexOf(dec)), t.slice(t.lastIndexOf(dec) + 1)] : [t, ''];
+            const digitsOf = (s: string): string => s.replace(/\D/g, '');
+            const canon = (neg ? '-' : '') + digitsOf(int) + (dec && r.scale ? '.' + digitsOf(frac) : '');
+            return canon.replace('.', r.radix || '.');
+        },
         describe: () =>
             spec.description ??
             `Number${r.scale ? ` with up to ${r.scale} decimals` : ', integer'}; grouping "${r.thousands}", decimal "${r.radix}"` +
