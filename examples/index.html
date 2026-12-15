@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>mask3 examples</title>
+    <link rel="stylesheet" href="../dist/mask3.css">
+    <style>
+        body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2937; }
+        h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; margin-top: 2rem; }
+        .row { display: grid; grid-template-columns: 180px 1fr; gap: .5rem 1rem; align-items: start; margin: .6rem 0; }
+        label { padding-top: .45rem; }
+        input { width: 100%; box-sizing: border-box; padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+        input:focus { outline: 2px solid #2563eb; outline-offset: 1px; }
+        output { display: block; font: 12px/1.4 ui-monospace, monospace; color: #64748b; min-height: 1.2em; margin-top: .2rem; word-break: break-all; }
+        button { padding: .5rem 1rem; border: 0; border-radius: 6px; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>mask3</h1>
+    <p>Her alan yazarken biçimlenir; altındaki satır <code>unmaskedValue</code>, <code>typedValue</code>, <code>meta</code> ve hatayı gösterir.</p>
+
+    <form id="demo" data-mask3-validate>
+        <h2>Hazır kalıplar</h2>
+        <div class="row"><label for="phone">Desen</label><div><input id="phone" data-mask="(999) 999 99 99"><output></output></div></div>
+        <div class="row"><label for="iban">IBAN</label><div><input id="iban" data-mask="iban" data-mask-hidden-name="iban" required><output></output></div></div>
+        <div class="row"><label for="card">Kart</label><div><input id="card" data-mask="card"><output></output></div></div>
+        <div class="row"><label for="expiry">Son kullanma</label><div><input id="expiry" data-mask="expiry"><output></output></div></div>
+        <div class="row"><label for="tckn">TCKN</label><div><input id="tckn" data-mask="tckn"><output></output></div></div>
+        <div class="row"><label for="vkn">VKN</label><div><input id="vkn" data-mask="vkn"><output></output></div></div>
+        <div class="row"><label for="plate">Plaka</label><div><input id="plate" data-mask="plate-tr"><output></output></div></div>
+        <div class="row"><label for="date">Tarih</label><div><input id="date" data-mask="date" data-mask-min="2000-01-01"><output></output></div></div>
+        <div class="row"><label for="time">Saat</label><div><input id="time" data-mask="time"><output></output></div></div>
+        <div class="row"><label for="price">Tutar (TRY)</label><div><input id="price" data-mask="currency" data-mask-currency="TRY" data-mask-max="100000"><output></output></div></div>
+        <div class="row"><label for="eur">Tutar (EUR, de)</label><div><input id="eur" data-mask="currency" data-mask-currency="EUR" data-mask-locale="de"><output></output></div></div>
+        <div class="row"><label for="pct">Yüzde</label><div><input id="pct" data-mask="percent" data-mask-max="100"><output></output></div></div>
+        <div class="row"><label for="ip">IPv4</label><div><input id="ip" data-mask="ipv4"><output></output></div></div>
+        <div class="row"><label for="mac">MAC</label><div><input id="mac" data-mask="mac"><output></output></div></div>
+        <p><button>Gönder</button></p>
+    </form>
+
+    <script src="../dist/mask3.global.js"></script>
+    <script>
+        document.getElementById('demo').addEventListener('submit', (e) => {
+            e.preventDefault();
+            document.title = 'submitted';
+        });
+        const show = (el) => {
+            const m = Mask3.Mask3.get(el);
+            if (!m) return;
+            const t = m.typedValue;
+            el.nextElementSibling.textContent = JSON.stringify({ unmasked: m.unmaskedValue, typed: t instanceof Date ? t.toISOString() : t, meta: m.meta, error: m.error });
+        };
+        document.addEventListener('mask3:accept', (e) => show(e.target));
+        document.querySelectorAll('[data-mask]').forEach(show);
+    </script>
+</body>
+</html>

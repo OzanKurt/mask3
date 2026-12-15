@@ -1,9 +1,11 @@
 import type { Mask3Options } from './types';
 
 const LISTS = new Set(['countries', 'brands']);
+const STRINGS = new Set(['unmaskedValue', 'hiddenName', 'locale', 'currency', 'format']);
 
 const parseValue = (key: string, v: string): unknown => {
     if (LISTS.has(key)) return v.split(',').map((s) => s.trim()).filter(Boolean);
+    if (STRINGS.has(key)) return v;
     if (v === 'true' || v === '') return true;
     if (v === 'false') return false;
     if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);

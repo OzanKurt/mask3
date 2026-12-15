@@ -145,6 +145,17 @@ describe('validation', () => {
         expect(hidden.value).toBe('2026-12-15');
     });
 
+    it('reuses a server-rendered hidden input', () => {
+        document.body.innerHTML = '<form><input id="f"><input type="hidden" name="rows[0][iban]" value="x" data-keep></form>';
+        const el = document.getElementById('f') as HTMLInputElement;
+        const m = createMask3(el, { mask: 'iban', hiddenName: 'rows[0][iban]' });
+        typeInto(el, 'TR33');
+        expect(document.querySelectorAll('input[type=hidden]')).toHaveLength(1);
+        expect(document.querySelector<HTMLInputElement>('[data-keep]')!.value).toBe('TR33');
+        m.destroy();
+        expect(document.querySelector('[data-keep]')).not.toBeNull();
+    });
+
     it('starts from a stored value', () => {
         const el = input();
         createMask3(el, { mask: 'date', locale: 'tr', unmaskedValue: '2026-12-15', hiddenName: 'd' });

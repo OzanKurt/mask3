@@ -52,6 +52,7 @@ export class Mask3 {
     private applying = false;
     private composing = false;
     private hidden: HTMLInputElement | null = null;
+    private ownHidden = false;
     private origPlaceholder: string | null;
     private origInputMode: string | null;
     private cleanups: Array<() => void> = [];
@@ -108,16 +109,19 @@ export class Mask3 {
             else el.removeAttribute('placeholder');
         }
         if (this.origInputMode === null) el.setAttribute('inputmode', this.m.inputMode);
+        if (this.hidden && this.ownHidden) this.hidden.remove();
+        this.hidden = null;
         if (this.opts.hiddenName) {
+            // Reuse a hidden input the server rendered (it may carry wire:model); otherwise make one.
+            const sel = `input[type="hidden"][name="${this.opts.hiddenName.replace(/["\\]/g, '\\$&')}"]`;
+            this.hidden = (el.form ?? el.parentElement)?.querySelector<HTMLInputElement>(sel) ?? null;
+            this.ownHidden = !this.hidden;
             if (!this.hidden) {
                 this.hidden = el.ownerDocument.createElement('input');
                 this.hidden.type = 'hidden';
+                this.hidden.name = this.opts.hiddenName;
                 el.after(this.hidden);
             }
-            this.hidden.name = this.opts.hiddenName;
-        } else if (this.hidden) {
-            this.hidden.remove();
-            this.hidden = null;
         }
     }
 
@@ -319,7 +323,7 @@ export class Mask3 {
         this.cleanups.forEach((fn) => fn());
         this.cleanups = [];
         this.handlers.clear();
-        this.hidden?.remove();
+        if (this.ownHidden) this.hidden?.remove();
         const el = this.el;
         if (this.origPlaceholder === null) el.removeAttribute('placeholder');
         else el.setAttribute('placeholder', this.origPlaceholder);

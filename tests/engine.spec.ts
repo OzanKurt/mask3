@@ -95,7 +95,7 @@ describe('presets', () => {
         expect(unformat('15.12.2026', 'date', { locale: 'tr' })).toBe('2026-12-15');
         expect(formatUnmasked('2026-12-15', 'date', { locale: 'tr' })).toBe('15.12.2026');
         expect(format('12152026', 'date', { locale: 'en-US' })).toBe('12/15/2026');
-        expect(check('31.02.2024', 'date', { locale: 'tr' }).error).toBe('date');
+        expect(check('31.02.2024', 'date', { locale: 'tr' })).toMatchObject({ error: 'date', typed: null });
         expect(check('01.01.2019', { mask: 'date', min: '2020-01-01' }, { locale: 'tr' })).toMatchObject({ error: 'min', message: 'En az 01.01.2020 olmalı.' });
         expect(check('15.12.2026', 'date', { locale: 'tr' }).typed).toBeInstanceOf(Date);
         expect(f('2359', 'time')).toBe('23:59');

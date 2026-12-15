@@ -105,7 +105,9 @@ export function dateSpec(kind: Kind, o: DateOptions, locale: string): PatternSpe
         typed: (u) => {
             if (!u || kind === 'time') return u || null;
             const d = new Date(kind === 'expiry' ? `${u}-01T00:00` : kind === 'date' ? `${u}T00:00` : u);
-            return Number.isNaN(d.getTime()) ? null : d;
+            // 31.02 would roll over to March: an impossible date has no typed value.
+            const day = /^\d{4}-\d{2}-(\d{2})/.exec(u)?.[1];
+            return Number.isNaN(d.getTime()) || (day && d.getDate() !== Number(day)) ? null : d;
         },
         check: (u, complete) => {
             if (!complete || !u) return null;

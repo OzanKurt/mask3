@@ -1,0 +1,199 @@
+# mask3
+
+Input masks with validation built in. Zero runtime dependencies, no third-party requests, about 10 KB gzip for the engine with every preset.
+
+- **One pattern language**: `9` digit, `a` letter, `A` letter uppercased, `*` letter or digit, `&` letter or digit uppercased, `H` hex, `[...]` optional, `{n}` / `{n,m}` repeat, `(x|y)` either, `\` escape, `{name}` block. Plain parentheses stay literal, so `(999) 999 99 99` works as written.
+- **Presets with checksums**: IBAN (mod 97, length per country), card (Luhn, brand-aware layout), TCKN, VKN, TR plates, dates, times, card expiry, CVC, IPv4, MAC, integer, decimal, currency, percent.
+- **Locale aware**: numbers, currency and percent follow `Intl.NumberFormat`; dates follow the locale's day/month/year order. Typing `.` in a Turkish decimal field gives `,`.
+- **Typed values**: `unmaskedValue` is what you store (digits, ISO date, `"1234.5"`), `typedValue` is a number or `Date`.
+- **Validation mode**: errors go through `setCustomValidity`, `aria-invalid` appears once the user leaves the field, messages in en, tr, de, fr, es. `validateForm()` shows every field's error the same way, tel3 phones included.
+- **Caret-safe editing**: insert, delete and paste anywhere; Backspace on a literal removes the character before it.
+- **Every stack**: plain JS, `data-mask` attributes, React, Vue, Alpine, Svelte, Angular, jQuery, Laravel (rules + Blade component), Livewire.
+- **Agent friendly**: JSON-serializable options, `describe(mask)` returns a plain-language summary, errors say how to fix the call. See [skills/mask3/SKILL.md](skills/mask3/SKILL.md).
+
+## Install
+
+```bash
+npm i @ozankurt/mask3
+```
+
+```js
+import { createMask3 } from '@ozankurt/mask3';
+import '@ozankurt/mask3/css'; // only needed for validateForm's error styles
+
+const iban = createMask3('#iban', 'iban');
+iban.on('accept', ({ unmasked, complete }) => console.log(unmasked, complete));
+```
+
+Without a bundler, serve `dist/mask3.global.js` from your own domain (no CDN). It exposes `window.Mask3` and masks every `[data-mask]` input automatically:
+
+```html
+<script src="/vendor/mask3/mask3.global.js" defer></script>
+<input name="iban" data-mask="iban" required>
+<input data-mask="currency" data-mask-currency="TRY" data-mask-hidden-name="price">
+<input data-mask='{"mask":"date","min":"2020-01-01"}'>
+```
+
+## Masks
+
+`mask` accepts a pattern, a preset name, a spec object, or an array of patterns (the best fit wins).
+
+```js
+createMask3(el, '(999) 999 99 99');
+createMask3(el, '9999[-999]');                     // optional part
+createMask3(el, '9{1,3}.9{1,3}.9{1,3}.9{1,3}');    // repeat; a typed "." moves on
+createMask3(el, '(aa-99|99-aa)');                  // either
+createMask3(el, { mask: '{DD}.{MM}', blocks: { DD: { range: [1, 31] }, MM: { range: [1, 12] } } });
+createMask3(el, { mask: 'currency', currency: 'EUR', locale: 'de', max: 10000 });
+createMask3(el, { mask: 'iban', countries: ['TR'], hiddenName: 'iban' });
+createMask3(el, ['9999 9999', '99 99 99 99 99']);
+```
+
+| Preset | Options | Unmasked value |
+|---|---|---|
+| `integer`, `decimal` | `scale`, `min`, `max`, `thousands`, `radix`, `padFraction`, `prefix`, `suffix` | `"-1234.5"`, typed number |
+| `currency` | `currency` (required), plus the number options | `"1234.50"` |
+| `percent` | number options | `"15"` (not 0.15) |
+| `date`, `datetime` | `format` (`DD.MM.YYYY`), `min`, `max` | ISO `2026-12-15`, typed `Date` |
+| `time` | `seconds`, `min`, `max` | `09:30` |
+| `expiry` | | `2027-04`; past months fail `min` |
+| `iban` | `countries` | `TR330006100519786457841326`, `meta.country` |
+| `card` | `brands` (`visa`, `mastercard`, `amex`, `troy`, ...) | digits, `meta.brand` |
+| `cvc`, `tckn`, `vkn` | | digits |
+| `plate-tr` | | `34ABC123` |
+| `ipv4`, `mac` | | digits / hex |
+
+Range blocks refuse impossible digits and zero-pad: typing `4` in a day gives `04`, typing `1.` gives `01.`. Add your own preset with `registerPreset('plate-de', () => ({ mask: '...' }))`.
+
+## Options
+
+Options can be flat: controller keys stay, everything else goes to the mask spec.
+
+| Option | Default | |
+|---|---|---|
+| `mask` | required | pattern, preset name, spec, or array |
+| `locale` | `<html lang>` | messages and Intl formats |
+| `messages` | | override single messages |
+| `eager` | `true` | insert the next literals right after typing |
+| `placeholder` | `true` | set the placeholder attribute to the template (`(___) ___`) when it has none |
+| `placeholderChar` | `_` | |
+| `validate` | `true` | `setCustomValidity` + `aria-invalid` |
+| `clearIncomplete` | `false` | empty the field on blur when incomplete |
+| `hiddenName` | | hidden input posting the unmasked value; reuses one the server rendered |
+| `unmaskedValue` | | start from a stored value |
+
+## Instance
+
+```js
+m.value; m.value = '5321234567';        // formatted text
+m.unmaskedValue; m.unmaskedValue = '2026-12-15';
+m.typedValue; m.meta; m.error; m.message; m.state;
+m.isComplete(); m.isValid(); m.validate(); m.describe();
+m.update({ mask: 'iban' }); m.destroy();
+m.on('accept' | 'complete' | 'reject' | 'validate', fn); // also DOM events mask3:accept etc.
+Mask3.get(el);
+```
+
+`inputmode` is set to `numeric` or `decimal` for digit masks unless the input has one.
+
+## Without an input
+
+```js
+import { format, formatUnmasked, unformat, check, describe } from '@ozankurt/mask3';
+
+format('tr330006100519786457841326', 'iban');            // "TR33 0006 1005 1978 6457 8413 26"
+formatUnmasked('2026-12-15', 'date', { locale: 'tr' });   // "15.12.2026"
+unformat('₺1.234,50', { mask: 'currency', currency: 'TRY' }, { locale: 'tr' }); // "1234.50"
+check('TR34 0006 1005 1978 6457 8413 26', 'iban');       // { valid: false, error: 'checksum', message, ... }
+describe('plate-tr');                                    // plain-language summary
+```
+
+`check` plugs into any validation library: `z.string().refine((v) => check(v, 'tckn').valid)`.
+
+## Form validation
+
+```js
+import { validateForm } from '@ozankurt/mask3/form';
+
+validateForm('#signup', { invalidClass: 'is-invalid', feedbackClass: 'invalid-feedback d-block' });
+```
+
+It validates every field (masks, `required`, `type=email`, `pattern`), shows messages after a submit attempt or when a field is left, updates them while typing, focuses the first error and stops an invalid submit before other submit handlers (Livewire, fetch code). Declarative: `<form data-mask3-validate data-mask3-invalid-class="is-invalid">`.
+
+### With tel3
+
+```js
+import { createTel3 } from '@ozankurt/tel3';
+import { tel3Field } from '@ozankurt/mask3/tel3';
+
+const phone = createTel3('#phone', { initialCountry: 'tr' });
+validateForm('#signup', { fields: [tel3Field(phone)] });
+```
+
+### With select3
+
+```js
+import { createSelect3 } from '@ozankurt/select3';
+import { maskSelect3 } from '@ozankurt/mask3/select3';
+
+maskSelect3(createSelect3('#plates', { tags: true, tokenSeparators: [','] }), 'plate-tr');
+```
+
+The tag input is masked and only complete, valid values become tags. Keep the mask's literals out of `tokenSeparators`.
+
+## Frameworks
+
+```jsx
+import { MaskInput } from '@ozankurt/mask3/react';
+<MaskInput mask="date" options={{ locale: 'tr' }} unmasked value={date} onAccept={(s) => setDate(s.unmasked)} />
+```
+
+```vue
+<script setup>
+import { Mask3Input, vMask3 } from '@ozankurt/mask3/vue';
+</script>
+<input v-mask3="'iban'">
+<Mask3Input v-model="price" :mask="{ mask: 'currency', currency: 'TRY' }" unmasked />
+```
+
+```html
+<!-- Alpine.plugin(mask3Plugin) from '@ozankurt/mask3/alpine' -->
+<input x-mask3="'iban'" x-model="iban">
+<input x-mask3="{ mask: 'decimal' }" x-mask3:model="amount">
+```
+
+```svelte
+<input use:mask3={{ mask: 'card', onAccept: (s) => (card = s.unmasked) }} />
+```
+
+```ts
+// Angular: imports: [Mask3Directive] from '@ozankurt/mask3/angular'
+<input [formControl]="iban" mask3="iban">
+<input [formControl]="price" [mask3]="{ mask: 'currency', currency: 'TRY' }" [mask3Unmasked]="true">
+```
+
+```js
+$('#iban').mask3('iban');
+$('#iban').mask3('unmaskedValue');
+```
+
+mask3 formats in a capture-phase `input` listener, so `x-model`, `v-model` and React's `onChange` already see the masked text.
+
+## Laravel
+
+`ozankurt/laravel-mask3` adds `tckn`, `vkn`, `iban`, `card` and `plate_tr` rules (plus `Mask` for patterns), an unmask helper, `<x-mask3::input>` and `@mask3Scripts` served from your own domain. See [packages/laravel/README.md](packages/laravel/README.md).
+
+## Where the ideas come from
+
+- From **imask**: typed values, range blocks, dynamic masks picked by what was typed, a `pipe`-style formatter without an input.
+- From **Inputmask**: one short pattern string with optional parts, repeats and alternation, ready aliases, setup through `data-` attributes.
+- New here: checksummed presets, native validation with localized messages, a form validator that also covers tel3 and plain fields, select3 tag masking, and `describe()` for agents.
+
+## Development
+
+```bash
+npm test          # vitest (jsdom)
+npm run typecheck
+npm run build     # tsup, Angular ngc, assets, size report; also refreshes packages/laravel/resources/dist
+cd packages/laravel && vendor/bin/pest
+```
