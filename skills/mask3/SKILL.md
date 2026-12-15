@@ -17,11 +17,11 @@ Masks format while typing and validate. Pick the shortest form that does the job
 | Show errors for a whole form | `validateForm(form, { invalidClass, feedbackClass })` |
 | Phone numbers | tel3, not a mask; add `tel3Field(phone)` to `validateForm` |
 | Tags that must match a format | `maskSelect3(select3, mask)` |
-| Server rule | `tckn`, `vkn`, `iban:TR`, `card:visa,troy`, `plate_tr`, `new Mask('99-99')` |
+| Server rule | `tckn`, `vkn`, `iban:TR`, `card:visa,troy`, `plate_tr`, `isbn`, `ean13`, `imei`, `postal_tr`, `swift`, `new Mask('99-99')` |
 
 ## Choosing the mask
 
-1. A preset fits? Use its name: `integer decimal currency percent date time datetime expiry iban card cvc tckn vkn plate-tr ipv4 mac`. Run `describe('name')` if unsure what it accepts.
+1. A preset fits? Use its name: `integer decimal currency percent date time time12 datetime month expiry iban card cvc tckn vkn mersis plate-tr postal-tr isbn ean13 imei swift vin uuid hex-color ipv4 ipv6 mac zip-us ssn-us`. Run `describe('name')` if unsure what it accepts.
 2. Otherwise write a pattern: `9` digit, `a` letter, `A` letter uppercased, `*` letter or digit, `&` uppercased, `H` hex, `[..]` optional, `{2,4}` repeat, `(x|y)` either, `\9` literal 9. Parentheses without `|` or `{n}` are literal.
 3. Numbers in a range per part (day, hour, province): a block `{name}` with `blocks: { name: { range: [1, 31] } }`.
 4. Several layouts: an array, or `{ mask: [{ mask, match: /^3[47]/ }, ...] }`.
@@ -49,6 +49,8 @@ Options may be flat: `{ mask: 'currency', currency: 'TRY', locale: 'tr', hiddenN
 - Currency needs a code: `{ mask: 'currency', currency: 'TRY' }`.
 - select3 `tokenSeparators` must not contain the mask's literals (a plate mask has spaces: use `','`).
 - With React, `MaskInput` is uncontrolled internally; pass `value` (and `unmasked`) and listen with `onAccept`.
+- `showMask: 'always'` puts template characters into `el.value`; read `m.value` / `m.unmaskedValue`, not the raw input, and expect forms to post the clean value.
+- IP addresses keep their dots/colons in the unmasked value.
 - Do not load mask3 from a CDN; serve it from the app (KVKK/GDPR).
 
 ## Laravel

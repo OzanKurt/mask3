@@ -18,7 +18,7 @@
 </head>
 <body>
     <h1>mask3</h1>
-    <p>Her alan yazarken biçimlenir; altındaki satır <code>unmaskedValue</code>, <code>typedValue</code>, <code>meta</code> ve hatayı gösterir.</p>
+    <p>Her alan yazarken biçimlenir. Ctrl+Z ve Ctrl+Y çalışır; tarihlerde ortaya yazmak üzerine yazar; uymayan karakterde alan kısaca sallanır. Her alanın altındaki satır <code>unmaskedValue</code>, <code>typedValue</code>, <code>meta</code> ve hatayı gösterir.</p>
 
     <form id="demo" data-mask3-validate>
         <h2>Hazır kalıplar</h2>
@@ -36,6 +36,30 @@
         <div class="row"><label for="pct">Yüzde</label><div><input id="pct" data-mask="percent" data-mask-max="100"><output></output></div></div>
         <div class="row"><label for="ip">IPv4</label><div><input id="ip" data-mask="ipv4"><output></output></div></div>
         <div class="row"><label for="mac">MAC</label><div><input id="mac" data-mask="mac"><output></output></div></div>
+        <div class="row"><label for="ipv6">IPv6</label><div><input id="ipv6" data-mask="ipv6"><output></output></div></div>
+
+        <h2>Kodlar ve numaralar</h2>
+        <div class="row"><label for="isbn">ISBN</label><div><input id="isbn" data-mask="isbn"><output></output></div></div>
+        <div class="row"><label for="ean">EAN-13</label><div><input id="ean" data-mask="ean13"><output></output></div></div>
+        <div class="row"><label for="imei">IMEI</label><div><input id="imei" data-mask="imei"><output></output></div></div>
+        <div class="row"><label for="mersis">MERSİS</label><div><input id="mersis" data-mask="mersis"><output></output></div></div>
+        <div class="row"><label for="swift">SWIFT/BIC</label><div><input id="swift" data-mask="swift"><output></output></div></div>
+        <div class="row"><label for="vin">Şasi no (VIN)</label><div><input id="vin" data-mask="vin"><output></output></div></div>
+        <div class="row"><label for="uuid">UUID</label><div><input id="uuid" data-mask="uuid"><output></output></div></div>
+        <div class="row"><label for="color">Renk</label><div><input id="color" data-mask="hex-color"><output></output></div></div>
+        <div class="row"><label for="postal">Posta kodu</label><div><input id="postal" data-mask="postal-tr"><output></output></div></div>
+        <div class="row"><label for="zip">ZIP (US)</label><div><input id="zip" data-mask="zip-us"><output></output></div></div>
+        <div class="row"><label for="ssn">SSN (US)</label><div><input id="ssn" data-mask="ssn-us"><output></output></div></div>
+
+        <h2>Tarih ve saat</h2>
+        <div class="row"><label for="month">Ay</label><div><input id="month" data-mask="month"><output></output></div></div>
+        <div class="row"><label for="t12">Saat (12)</label><div><input id="t12" data-mask="time12"><output></output></div></div>
+
+        <h2>Davranışlar</h2>
+        <div class="row"><label for="show">Şablon görünür</label><div><input id="show" data-mask="(999) 999 99 99" data-mask-show-mask="always"><output></output></div></div>
+        <div class="row"><label for="showf">Odakta şablon</label><div><input id="showf" data-mask="date" data-mask-show-mask="focus"><output></output></div></div>
+        <div class="row"><label for="step">Adım (↑ ↓)</label><div><input id="step" data-mask="decimal" data-mask-step="0.25" data-mask-min="0" data-mask-max="10"><output></output></div></div>
+        <div class="row"><label for="pattern">Kendi deseniniz</label><div><input id="pattern" data-mask="AA-9{2,4}[-aa]"><output></output></div></div>
         <p><button>Gönder</button></p>
     </form>
 

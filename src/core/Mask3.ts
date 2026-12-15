@@ -92,6 +92,11 @@ export class Mask3 {
         on(el, 'focus', () => {
             if (this.opts.showMask === 'focus') this.write(this.last.value, Math.min(el.selectionStart ?? 0, this.last.value.length));
         });
+        // A click into the shown template puts the caret where typing continues.
+        on(el, 'mouseup', () => {
+            const at = el.selectionStart ?? 0;
+            if (this.shown !== this.last.value && at === el.selectionEnd && at > this.last.value.length) el.setSelectionRange(this.last.value.length, this.last.value.length);
+        });
         // Capture: run before x-model, v-model and other input listeners so they read the masked value.
         on(el, 'input', (e) => this.onInput(e as InputEvent), true);
         on(el, 'compositionstart', () => (this.composing = true));

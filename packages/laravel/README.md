@@ -38,6 +38,11 @@ The package serves `mask3.global.js` and `mask3.css` under `/vendor/mask3` (`con
 | `iban`, `iban:TR,DE` | `Iban::make()->countries('TR')` | IBAN, length per country, mod 97 |
 | `card`, `card:visa,troy` | `Card::make()->brands('visa')` | card number, Luhn, brand |
 | `plate_tr` | `new PlateTr()` | Turkish plate, province 01-81 |
+| `isbn` | `new Isbn()` | ISBN-13 (978/979) with check digit |
+| `ean13` | `new Ean13()` | EAN-13 barcode with check digit |
+| `imei` | `new Imei()` | IMEI, 15 digits, Luhn |
+| `postal_tr` | `new PostalTr()` | Turkish postal code, province 01-81 |
+| `swift` | `new Swift()` | SWIFT/BIC, 8 or 11 characters |
 | | `new Mask('(999) 999 99 99')` | formatted value matches a mask3 pattern (blocks not supported) |
 
 Empty values pass; combine with `required`. Messages ship in en, tr, de, fr, es (`php artisan vendor:publish --tag=mask3-lang`).

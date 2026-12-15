@@ -3,11 +3,11 @@
 Input masks with validation built in. Zero runtime dependencies, no third-party requests, about 10 KB gzip for the engine with every preset.
 
 - **One pattern language**: `9` digit, `a` letter, `A` letter uppercased, `*` letter or digit, `&` letter or digit uppercased, `H` hex, `[...]` optional, `{n}` / `{n,m}` repeat, `(x|y)` either, `\` escape, `{name}` block. Plain parentheses stay literal, so `(999) 999 99 99` works as written.
-- **Presets with checksums**: IBAN (mod 97, length per country), card (Luhn, brand-aware layout), TCKN, VKN, TR plates, dates, times, card expiry, CVC, IPv4, MAC, integer, decimal, currency, percent.
+- **Presets with checksums**: IBAN (mod 97, length per country), card (Luhn, brand-aware layout), TCKN, VKN, ISBN, EAN-13, IMEI, SWIFT/BIC, TR plates and postal codes, dates, months, 24 and 12-hour times, card expiry, CVC, IPv4, IPv6, MAC, UUID, VIN, hex colors, US ZIP and SSN, MERSIS, integer, decimal, currency, percent.
 - **Locale aware**: numbers, currency and percent follow `Intl.NumberFormat`; dates follow the locale's day/month/year order. Typing `.` in a Turkish decimal field gives `,`.
 - **Typed values**: `unmaskedValue` is what you store (digits, ISO date, `"1234.5"`), `typedValue` is a number or `Date`.
 - **Validation mode**: errors go through `setCustomValidity`, `aria-invalid` appears once the user leaves the field, messages in en, tr, de, fr, es. `validateForm()` shows every field's error the same way, tel3 phones included.
-- **Caret-safe editing**: insert, delete and paste anywhere; Backspace on a literal removes the character before it.
+- **Caret-safe editing**: insert, delete and paste anywhere; Backspace on a literal removes the character before it. Ctrl+Z / Ctrl+Y work, dates overwrite in place, ArrowUp / ArrowDown step numbers, pasted `1,234.56` and `1.234,56` both land right, and an optional visible template (`(53_) ___`).
 - **Every stack**: plain JS, `data-mask` attributes, React, Vue, Alpine, Svelte, Angular, jQuery, Laravel (rules + Blade component), Livewire.
 - **Agent friendly**: JSON-serializable options, `describe(mask)` returns a plain-language summary, errors say how to fix the call. See [skills/mask3/SKILL.md](skills/mask3/SKILL.md).
 
@@ -56,12 +56,18 @@ createMask3(el, ['9999 9999', '99 99 99 99 99']);
 | `percent` | number options | `"15"` (not 0.15) |
 | `date`, `datetime` | `format` (`DD.MM.YYYY`), `min`, `max` | ISO `2026-12-15`, typed `Date` |
 | `time` | `seconds`, `min`, `max` | `09:30` |
+| `time12` | | `21:30` from `09:30 PM` |
+| `month` | `format` (`MM/YYYY`), `min`, `max` | `2026-12` |
 | `expiry` | | `2027-04`; past months fail `min` |
 | `iban` | `countries` | `TR330006100519786457841326`, `meta.country` |
 | `card` | `brands` (`visa`, `mastercard`, `amex`, `troy`, ...) | digits, `meta.brand` |
 | `cvc`, `tckn`, `vkn` | | digits |
 | `plate-tr` | | `34ABC123` |
-| `ipv4`, `mac` | | digits / hex |
+| `ipv4`, `ipv6` | | `192.168.1.10` (separators kept) |
+| `mac`, `uuid`, `hex-color`, `vin` | | hex or letters without separators |
+| `isbn`, `ean13`, `imei` | | digits, check digit verified |
+| `swift` | | `AKBKTRISXXX`, `meta.country` |
+| `postal-tr`, `mersis`, `zip-us`, `ssn-us` | | digits |
 
 Range blocks refuse impossible digits and zero-pad: typing `4` in a day gives `04`, typing `1.` gives `01.`. Add your own preset with `registerPreset('plate-de', () => ({ mask: '...' }))`.
 
@@ -81,6 +87,9 @@ Options can be flat: controller keys stay, everything else goes to the mask spec
 | `clearIncomplete` | `false` | empty the field on blur when incomplete |
 | `hiddenName` | | hidden input posting the unmasked value; reuses one the server rendered |
 | `unmaskedValue` | | start from a stored value |
+| `showMask` | `never` | `focus` or `always`: show the rest of the template inside the value; forms post the value without it |
+| `overwrite` | preset | typing in the middle replaces instead of shifting (on for dates and times) |
+| `step` | `1` | number masks: ArrowUp / ArrowDown change the value by this much |
 
 ## Instance
 
@@ -94,7 +103,7 @@ m.on('accept' | 'complete' | 'reject' | 'validate', fn); // also DOM events mask
 Mask3.get(el);
 ```
 
-`inputmode` is set to `numeric` or `decimal` for digit masks unless the input has one.
+`inputmode` is set to `numeric` or `decimal` for digit masks, and `autocomplete` to `cc-number`, `cc-exp` or `cc-csc` for card fields, unless the input has them. `accept` events carry `meta` (card brand, IBAN country). A rejected character sets `data-mask3-reject` for 300 ms; `mask3.css` turns it into a short shake (off under `prefers-reduced-motion`).
 
 ## Without an input
 
