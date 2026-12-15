@@ -10,4 +10,9 @@ return [
     'plate_tr' => ':attribute geçerli bir plaka değil.',
     'mask' => ':attribute :mask biçiminde olmalı.',
     'invalid' => ':attribute geçerli değil.',
+    'isbn' => ':attribute geçerli bir ISBN değil.',
+    'ean13' => ':attribute geçerli bir EAN-13 barkodu değil.',
+    'imei' => ':attribute geçerli bir IMEI değil.',
+    'postal_tr' => ':attribute geçerli bir posta kodu değil.',
+    'swift' => ':attribute geçerli bir SWIFT/BIC kodu değil.',
 ];

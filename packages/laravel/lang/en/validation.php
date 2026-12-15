@@ -10,4 +10,9 @@ return [
     'plate_tr' => 'The :attribute is not a valid licence plate.',
     'mask' => 'The :attribute must look like :mask.',
     'invalid' => 'The :attribute is not valid.',
+    'isbn' => 'The :attribute is not a valid ISBN.',
+    'ean13' => 'The :attribute is not a valid EAN-13 barcode.',
+    'imei' => 'The :attribute is not a valid IMEI.',
+    'postal_tr' => 'The :attribute is not a valid Turkish postal code.',
+    'swift' => 'The :attribute is not a valid SWIFT/BIC code.',
 ];

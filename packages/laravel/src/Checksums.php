@@ -121,4 +121,46 @@ final class Checksums
 
         return (int) $m[1] >= 1 && (int) $m[1] <= 81;
     }
+
+    /** GTIN check digit (EAN-13, ISBN-13, EAN-8): weights 3 and 1 from the right. */
+    public static function gtin(string $value): bool
+    {
+        if (! preg_match('/^(\d{8}|\d{12,14})$/', $value)) {
+            return false;
+        }
+        $digits = array_map('intval', str_split($value));
+        $check = array_pop($digits);
+        $sum = 0;
+        foreach (array_reverse($digits) as $i => $d) {
+            $sum += $d * ($i % 2 ? 1 : 3);
+        }
+
+        return (10 - $sum % 10) % 10 === $check;
+    }
+
+    /** ISBN-13: a GTIN starting with 978 or 979. Hyphens and spaces are ignored. */
+    public static function isbn(string $value): bool
+    {
+        $v = preg_replace('/[\s-]/', '', $value);
+
+        return (bool) preg_match('/^97[89]\d{10}$/', $v) && self::gtin($v);
+    }
+
+    /** IMEI: 15 digits, Luhn. */
+    public static function imei(string $value): bool
+    {
+        return (bool) preg_match('/^\d{15}$/', $value) && self::luhn($value);
+    }
+
+    /** Turkish postal code: 5 digits, province 01-81 first. */
+    public static function postalTr(string $value): bool
+    {
+        return (bool) preg_match('/^\d{5}$/', $value) && (int) substr($value, 0, 2) >= 1 && (int) substr($value, 0, 2) <= 81;
+    }
+
+    /** SWIFT/BIC: 4 letters bank, 2 letters country, 2 letters or digits location, optional 3 for the branch. */
+    public static function swift(string $value): bool
+    {
+        return (bool) preg_match('/^[A-Z]{6}[A-Z\d]{2}([A-Z\d]{3})?$/', strtoupper($value));
+    }
 }

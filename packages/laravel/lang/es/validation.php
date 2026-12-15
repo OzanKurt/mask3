@@ -10,4 +10,9 @@ return [
     'plate_tr' => 'El campo :attribute no es una matrícula válida.',
     'mask' => 'El campo :attribute debe tener el formato :mask.',
     'invalid' => 'El campo :attribute no es válido.',
+    'isbn' => ':attribute no es un ISBN válido.',
+    'ean13' => ':attribute no es un código EAN-13 válido.',
+    'imei' => ':attribute no es un IMEI válido.',
+    'postal_tr' => ':attribute no es un código postal turco válido.',
+    'swift' => ':attribute no es un código SWIFT/BIC válido.',
 ];

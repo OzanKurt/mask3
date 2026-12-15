@@ -63,3 +63,24 @@ it('unmasks like the browser does', function () {
         ->and(Mask3::unmask('(532) 123', '(999) 999'))->toBe('532123')
         ->and(Mask3::unmask('', 'decimal'))->toBe('');
 });
+
+it('validates isbn, ean13, imei, postal_tr and swift like the JavaScript presets', function () {
+    expect(Checksums::gtin('4006381333931'))->toBeTrue()
+        ->and(Checksums::gtin('96385074'))->toBeTrue()
+        ->and(Checksums::isbn('978-0-306-40615-7'))->toBeTrue()
+        ->and(Checksums::isbn('9780306406158'))->toBeFalse()
+        ->and(Checksums::imei('490154203237518'))->toBeTrue()
+        ->and(Checksums::postalTr('82000'))->toBeFalse()
+        ->and(Checksums::swift('akbktrisxxx'))->toBeTrue()
+        ->and(Checksums::swift('AKBKTRISX'))->toBeFalse();
+
+    app()->setLocale('tr');
+    $v = Validator::make(
+        ['isbn' => '978-0-306-40615-7', 'ean' => '4006381333932', 'imei' => '490154203237519', 'pk' => '34710', 'bic' => 'AKBK TR IS'],
+        ['isbn' => 'isbn', 'ean' => 'ean13', 'imei' => 'imei', 'pk' => 'postal_tr', 'bic' => 'swift'],
+    );
+    expect($v->errors()->toArray())->toBe([
+        'ean' => ['ean geçerli bir EAN-13 barkodu değil.'],
+        'imei' => ['imei geçerli bir IMEI değil.'],
+    ]);
+});

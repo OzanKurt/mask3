@@ -10,7 +10,12 @@ use Illuminate\Support\ServiceProvider;
 use OzanKurt\Mask3\Http\AssetController;
 use OzanKurt\Mask3\Rules\Card;
 use OzanKurt\Mask3\Rules\Iban;
+use OzanKurt\Mask3\Rules\Ean13;
+use OzanKurt\Mask3\Rules\Imei;
+use OzanKurt\Mask3\Rules\Isbn;
 use OzanKurt\Mask3\Rules\PlateTr;
+use OzanKurt\Mask3\Rules\PostalTr;
+use OzanKurt\Mask3\Rules\Swift;
 use OzanKurt\Mask3\Rules\Tckn;
 use OzanKurt\Mask3\Rules\Vkn;
 
@@ -43,7 +48,7 @@ class Mask3ServiceProvider extends ServiceProvider
         }
     }
 
-    /** String rules: tckn, vkn, iban, iban:TR,DE, card, card:visa,troy, plate_tr. Patterns need the Mask rule object. */
+    /** String rules: tckn, vkn, iban, iban:TR,DE, card, card:visa,troy, plate_tr, isbn, ean13, imei, postal_tr, swift. Patterns need the Mask rule object. */
     protected function registerRules(Factory $factory): void
     {
         $rules = [
@@ -52,6 +57,11 @@ class Mask3ServiceProvider extends ServiceProvider
             'iban' => fn (array $p) => Iban::make()->countries(...$p),
             'card' => fn (array $p) => Card::make()->brands(...$p),
             'plate_tr' => fn () => new PlateTr(),
+            'isbn' => fn () => new Isbn(),
+            'ean13' => fn () => new Ean13(),
+            'imei' => fn () => new Imei(),
+            'postal_tr' => fn () => new PostalTr(),
+            'swift' => fn () => new Swift(),
         ];
         foreach ($rules as $name => $make) {
             $factory->extend($name, fn (string $attribute, mixed $value, array $parameters) => $make($parameters)->messageKey($value) === null);
