@@ -2,7 +2,5 @@
 /dist
 *.log
 .DS_Store
-/packages/laravel/vendor
-/packages/laravel/composer.lock
 /.angular-out
 /.playwright-mcp

@@ -190,7 +190,7 @@ mask3 formats in a capture-phase `input` listener, so `x-model`, `v-model` and R
 
 ## Laravel
 
-`ozankurt/laravel-mask3` adds `tckn`, `vkn`, `iban`, `card` and `plate_tr` rules (plus `Mask` for patterns), an unmask helper, `<x-mask3::input>` and `@mask3Scripts` served from your own domain. See [packages/laravel/README.md](packages/laravel/README.md).
+`ozankurt/laravel-mask3` adds `tckn`, `vkn`, `iban`, `card`, `plate_tr`, `isbn`, `ean13`, `imei`, `postal_tr` and `swift` rules (plus `Mask` for patterns), an unmask helper, `<x-mask3::input>` and `@mask3Scripts` served from your own domain. See [OzanKurt/laravel-mask3](https://github.com/OzanKurt/laravel-mask3).
 
 ## Where the ideas come from
 
@@ -203,6 +203,6 @@ mask3 formats in a capture-phase `input` listener, so `x-model`, `v-model` and R
 ```bash
 npm test          # vitest (jsdom)
 npm run typecheck
-npm run build     # tsup, Angular ngc, assets, size report; also refreshes packages/laravel/resources/dist
-cd packages/laravel && vendor/bin/pest
+npm run build     # tsup, Angular ngc, assets, size report; also refreshes ../laravel-mask3/resources/dist if checked out there
+cd ../laravel-mask3 && vendor/bin/pest
 ```
