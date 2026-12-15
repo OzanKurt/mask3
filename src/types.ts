@@ -110,7 +110,21 @@ export type PresetName =
     | 'vkn'
     | 'plate-tr'
     | 'ipv4'
-    | 'mac';
+    | 'mac'
+    | 'month'
+    | 'time12'
+    | 'isbn'
+    | 'ean13'
+    | 'imei'
+    | 'mersis'
+    | 'postal-tr'
+    | 'zip-us'
+    | 'ssn-us'
+    | 'swift'
+    | 'vin'
+    | 'uuid'
+    | 'hex-color'
+    | 'ipv6';
 
 /**
  * A preset with options, e.g. `{ mask: 'currency', currency: 'TRY' }`, `{ mask: 'date', min: '2020-01-01' }`,

@@ -131,6 +131,7 @@ describe('presets', () => {
         expect(f('6a1234', 'plate-tr')).toBe('06 A 1234');
         expect(f('99', 'plate-tr')).toBe('09');
         expect(f('192168001', 'ipv4')).toBe('192.168.0.0');
+        expect(check('192168001', 'ipv4').unmasked).toBe('192.168.0.0');
         expect(f('aabbccddeeff', 'mac')).toBe('AA:BB:CC:DD:EE:FF');
     });
 

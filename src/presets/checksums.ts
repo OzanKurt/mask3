@@ -40,6 +40,27 @@ export function luhn(value: string): boolean {
     return sum % 10 === 0;
 }
 
+/** GTIN check digit (EAN-13, ISBN-13, EAN-8): weights 3 and 1 from the right, last digit is the check. */
+export function isGtin(value: string): boolean {
+    if (!/^\d{8}$|^\d{12,14}$/.test(value)) return false;
+    const d = digits(value);
+    const check = d.pop()!;
+    const sum = d.reverse().reduce((a, n, i) => a + n * (i % 2 ? 1 : 3), 0);
+    return (10 - (sum % 10)) % 10 === check;
+}
+
+/** ISBN-13: a GTIN starting with 978 or 979. */
+export function isIsbn(value: string): boolean {
+    const v = value.replace(/[\s-]/g, '');
+    return /^97[89]\d{10}$/.test(v) && isGtin(v);
+}
+
+/** US social security number: not area 000, 666 or 9xx, not group 00, not serial 0000. */
+export function isSsn(value: string): boolean {
+    const m = /^(\d{3})-?(\d{2})-?(\d{4})$/.exec(value);
+    return !!m && m[1] !== '000' && m[1] !== '666' && m[1]![0] !== '9' && m[2] !== '00' && m[3] !== '0000';
+}
+
 /** IBAN lengths by country (SWIFT IBAN registry). */
 export const IBAN_LENGTHS: Record<string, number> = Object.fromEntries(
     'AD24AE23AL28AT20AZ28BA20BE16BG22BH22BI27BR29BY28CH21CR22CY28CZ24DE22DJ27DK18DO28EE20EG29ES24FI18FK18FO18FR27GB22GE22GI23GL18GR27GT28HR21HU28IE22IL23IQ23IS26IT27JO30KW30KZ20LB28LC32LI21LT20LU20LV21LY25MC27MD24ME22MK19MN20MR27MT31MU30NI28NL18NO15OM23PK24PL28PS29PT25QA29RO24RS22RU33SA24SC31SD18SE24SI19SK24SM27SO23ST25SV28TL23TN24TR26UA29VA22VG24XK20YE30'

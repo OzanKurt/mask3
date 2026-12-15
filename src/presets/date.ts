@@ -42,21 +42,21 @@ export interface DateOptions {
     max?: string | Date;
 }
 
-type Kind = 'date' | 'time' | 'datetime' | 'expiry';
+type Kind = 'date' | 'time' | 'datetime' | 'expiry' | 'month';
 
 const iso = (v: string | Date | undefined, kind: Kind): string | undefined => {
     if (v === undefined) return undefined;
     if (typeof v === 'string') return v;
     const d = `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`;
     const t = `${pad(v.getHours())}:${pad(v.getMinutes())}`;
-    return kind === 'time' ? t : kind === 'datetime' ? `${d}T${t}` : d;
+    return kind === 'time' ? t : kind === 'datetime' ? `${d}T${t}` : kind === 'month' ? d.slice(0, 7) : d;
 };
 
 /** Date, time, datetime and card expiry masks. Unmasked value is ISO 8601; typed value is a Date (time: "HH:mm"). */
 export function dateSpec(kind: Kind, o: DateOptions, locale: string): PatternSpec {
     const format =
         o.format ??
-        (kind === 'time' ? 'HH:mm' : kind === 'expiry' ? 'MM/YY' : kind === 'datetime' ? `${localeDateFormat(locale)} HH:mm` : localeDateFormat(locale));
+        (kind === 'time' ? 'HH:mm' : kind === 'expiry' ? 'MM/YY' : kind === 'month' ? 'MM/YYYY' : kind === 'datetime' ? `${localeDateFormat(locale)} HH:mm` : localeDateFormat(locale));
     const tokens = format.match(TOKEN) as Token[] | null;
     if (!tokens) throw new Error(`mask3: date format "${format}" has no YYYY, MM, DD, HH or mm token.`);
     // Literals are escaped so letters or digits in them never become slots.
@@ -77,7 +77,7 @@ export function dateSpec(kind: Kind, o: DateOptions, locale: string): PatternSpe
     const toIso = (f: Fields): string => {
         const d = `${pad(year(f), 4)}-${f.MM ?? '01'}-${f.DD ?? '01'}`;
         const t = `${f.HH ?? '00'}:${f.mm ?? '00'}${f.ss ? ':' + f.ss : ''}`;
-        return kind === 'time' ? t : kind === 'datetime' ? `${d}T${t}` : kind === 'expiry' ? d.slice(0, 7) : d;
+        return kind === 'time' ? t : kind === 'datetime' ? `${d}T${t}` : kind === 'expiry' || kind === 'month' ? d.slice(0, 7) : d;
     };
     // An expired card fails "min": the current month.
     const now = new Date();
@@ -104,7 +104,7 @@ export function dateSpec(kind: Kind, o: DateOptions, locale: string): PatternSpe
         fromUnmasked: (u) => display(u) ?? '',
         typed: (u) => {
             if (!u || kind === 'time') return u || null;
-            const d = new Date(kind === 'expiry' ? `${u}-01T00:00` : kind === 'date' ? `${u}T00:00` : u);
+            const d = new Date(kind === 'expiry' || kind === 'month' ? `${u}-01T00:00` : kind === 'date' ? `${u}T00:00` : u);
             // 31.02 would roll over to March: an impossible date has no typed value.
             const day = /^\d{4}-\d{2}-(\d{2})/.exec(u)?.[1];
             return Number.isNaN(d.getTime()) || (day && d.getDate() !== Number(day)) ? null : d;
@@ -117,6 +117,29 @@ export function dateSpec(kind: Kind, o: DateOptions, locale: string): PatternSpe
             if (max && u.slice(0, max.length) > max) return 'max';
             return null;
         },
-        description: `${kind === 'expiry' ? 'Card expiry' : kind[0]!.toUpperCase() + kind.slice(1)} as "${format}"${min ? `, from ${min}` : ''}${max ? `, until ${max}` : ''}. Impossible digits are refused while typing (a month cannot start with 2) and single digits are zero-padded. Unmasked value is ISO 8601 (${toIso({ YYYY: '2001', YY: '01', MM: '11', DD: '22', HH: '09', mm: '05', ss: '00' })}).`,
+        description: `${kind === 'expiry' ? 'Card expiry' : kind === 'month' ? 'Month' : kind[0]!.toUpperCase() + kind.slice(1)} as "${format}"${min ? `, from ${min}` : ''}${max ? `, until ${max}` : ''}. Impossible digits are refused while typing (a month cannot start with 2) and single digits are zero-padded. Unmasked value is ISO 8601 (${toIso({ YYYY: '2001', YY: '01', MM: '11', DD: '22', HH: '09', mm: '05', ss: '00' })}).`,
+    };
+}
+
+/** 12-hour clock "hh:mm AM". Unmasked value is 24-hour "HH:mm", like the time preset. */
+export function time12Spec(): PatternSpec {
+    const to24 = (s: string): string => {
+        const h = Number(s.slice(0, 2)) % 12 + (s[4] === 'P' ? 12 : 0);
+        return `${pad(h)}:${s.slice(2, 4)}`;
+    };
+    return {
+        mask: '{hh}:{mm} xM',
+        definitions: { x: { test: /[ap]/i, transform: (c) => c.toUpperCase() } },
+        blocks: { hh: { range: [1, 12] }, mm: { range: [0, 59] } },
+        placeholder: 'hh:mm am',
+        unmask: (slots) => (slots.length === 5 ? to24(slots) : ''),
+        fromUnmasked: (u) => {
+            const m = /^(\d{2}):(\d{2})/.exec(u);
+            if (!m) return '';
+            const h = Number(m[1]);
+            return `${pad(h % 12 || 12)}${m[2]}${h < 12 ? 'A' : 'P'}`;
+        },
+        typed: (u) => u || null,
+        description: '12-hour time as "hh:mm AM" (type a or p for AM/PM). Unmasked value is 24-hour HH:mm.',
     };
 }
