@@ -159,8 +159,10 @@ export interface Mask3Options {
     validate?: boolean;
     /** Empty the field on blur when it is incomplete (Inputmask clearIncomplete). Default false. */
     clearIncomplete?: boolean;
-    /** Create a hidden input with this name that posts the unmasked value. */
+    /** Create a hidden input with this name that posts the unmasked value (it fires `input` on change, for wire:model). */
     hiddenName?: string;
+    /** Start from a stored value (digits, ISO date, "1234.5") instead of the input's text. */
+    unmaskedValue?: string;
 }
 
 export interface Messages {

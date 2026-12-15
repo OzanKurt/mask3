@@ -1,0 +1,10 @@
+/* mask3: error styles for validateForm. Override the custom properties or pass your framework's classes. */
+.mask3-invalid {
+    border-color: var(--mask3-error, #dc2626) !important;
+    outline-color: var(--mask3-error, #dc2626);
+}
+.mask3-feedback {
+    color: var(--mask3-error, #dc2626);
+    font-size: var(--mask3-feedback-size, 0.875em);
+    margin-top: 0.25rem;
+}

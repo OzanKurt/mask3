@@ -157,7 +157,10 @@ export function conform(prog: Program, input: string, eager: boolean): Conformed
     let { out, slots } = best;
     const filled = slots.some(Boolean);
     // A complete value gets its closing literals ("12" -> "12%"); eager typing gets the next ones.
-    const extra = !filled ? '' : rest !== null ? rest : eager ? eagerLits(prog, best) : '';
+    // Eager literals only when every live path agrees: "34 A" must not get a space while "34 AB" is still possible.
+    const lits = eager && rest === null ? eagerLits(prog, best) : '';
+    const agreed = lits !== '' && states.every((s) => eagerLits(prog, s) === lits) ? lits : '';
+    const extra = !filled ? '' : rest !== null ? rest : agreed;
     if (extra) {
         out += extra;
         slots = [...slots, ...Array<boolean>(extra.length).fill(false)];

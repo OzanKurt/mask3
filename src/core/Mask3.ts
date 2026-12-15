@@ -93,6 +93,7 @@ export class Mask3 {
         if (form) on(form, 'reset', () => setTimeout(() => this.reset()));
 
         this.applyText(el.value, el.value.length, false, false);
+        if (this.opts.unmaskedValue !== undefined) this.unmaskedValue = this.opts.unmaskedValue;
         instances.set(el, this);
     }
 
@@ -195,7 +196,11 @@ export class Mask3 {
         const wasComplete = this.res?.complete ?? false;
         const prevError = this.res?.error;
         this.res = evaluate(this.m, c, this.messages);
-        if (this.hidden) this.hidden.value = this.res.unmasked;
+        if (this.hidden && this.hidden.value !== this.res.unmasked) {
+            this.hidden.value = this.res.unmasked;
+            // Lets wire:model / x-model on the hidden input follow the stored value.
+            this.hidden.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         this.renderValidity();
         if (prevError !== this.res.error || !fromUser) this.emit('validate', { valid: this.res.valid, error: this.res.error, message: this.res.message });
         if (changed) {
@@ -325,7 +330,7 @@ export class Mask3 {
     }
 }
 
-const CONTROLLER_KEYS = ['locale', 'messages', 'eager', 'placeholder', 'placeholderChar', 'validate', 'clearIncomplete', 'hiddenName'] as const;
+const CONTROLLER_KEYS = ['locale', 'messages', 'eager', 'placeholder', 'placeholderChar', 'validate', 'clearIncomplete', 'hiddenName', 'unmaskedValue'] as const;
 
 /**
  * Options may be flat: `{ mask: 'currency', currency: 'TRY', hiddenName: 'price' }`.

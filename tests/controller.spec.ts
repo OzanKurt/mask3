@@ -145,6 +145,13 @@ describe('validation', () => {
         expect(hidden.value).toBe('2026-12-15');
     });
 
+    it('starts from a stored value', () => {
+        const el = input();
+        createMask3(el, { mask: 'date', locale: 'tr', unmaskedValue: '2026-12-15', hiddenName: 'd' });
+        expect(el.value).toBe('15.12.2026');
+        expect(document.querySelector<HTMLInputElement>('input[name="d"]')!.value).toBe('2026-12-15');
+    });
+
     it('clears incomplete values on blur when asked', () => {
         const el = input();
         createMask3(el, { mask: '999', clearIncomplete: true });
