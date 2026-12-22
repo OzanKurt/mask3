@@ -100,7 +100,8 @@
     "scripts": {
         "build": "tsup && node scripts/build-angular.mjs && node scripts/copy-assets.mjs && node scripts/size.mjs",
         "test": "vitest run",
-        "typecheck": "tsc --noEmit"
+        "typecheck": "tsc --noEmit",
+        "prepublishOnly": "npm test && npm run build"
     },
     "peerDependencies": {
         "@angular/core": ">=17",
@@ -150,5 +151,8 @@
         "typescript": "~6.0.3",
         "vitest": "^5.1.2",
         "vue": "^3.5.47"
+    },
+    "publishConfig": {
+        "access": "public"
     }
 }
