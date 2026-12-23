@@ -6,8 +6,11 @@
  *
  * The input is uncontrolled for React: mask3 owns its text, `value` changes are pushed in with setValue.
  * Native onChange still fires and already sees the masked text.
+ *
+ *   const group = useMask3Card({ number, expiry, cvc }, { onChange: (v) => setCard(v) });  (three input refs)
  */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, type InputHTMLAttributes, type RefObject } from 'react';
+import { card, type CardGroup, type CardOptions } from '../card';
 import { Mask3 } from '../core/Mask3';
 import type { CheckResult, Mask3Options, MaskInput as MaskValue } from '../types';
 
@@ -46,6 +49,28 @@ export function useMask3(ref: RefObject<HTMLInputElement | null>, mask: MaskValu
         [],
     );
     return inst;
+}
+
+/** Bind three input refs into a card group (see `@ozankurt/mask3/card`); rebuilt when brands or locale change. */
+export function useMask3Card(
+    refs: { number: RefObject<HTMLInputElement | null>; expiry: RefObject<HTMLInputElement | null>; cvc: RefObject<HTMLInputElement | null> },
+    options: Omit<CardOptions, 'number' | 'expiry' | 'cvc'> = {},
+): RefObject<CardGroup | null> {
+    const group = useRef<CardGroup | null>(null);
+    const opts = useRef(options);
+    opts.current = options;
+    useIsoLayoutEffect(() => {
+        const [number, expiry, cvc] = [refs.number.current, refs.expiry.current, refs.cvc.current];
+        if (!number || !expiry || !cvc) return;
+        const g = card({ ...opts.current, number, expiry, cvc, onChange: (v) => opts.current.onChange?.(v) });
+        group.current = g;
+        return () => {
+            g.destroy();
+            group.current = null;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [JSON.stringify([options.brands, options.locale])]);
+    return group;
 }
 
 export const MaskInput = forwardRef<Mask3 | null, MaskInputProps>(function MaskInput({ mask, options, value, defaultValue, unmasked, onAccept, onComplete, ...rest }, ref) {

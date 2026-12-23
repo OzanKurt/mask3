@@ -4,8 +4,10 @@
  *   app.use(mask3Plugin)
  *   <input v-mask3="'iban'" name="iban">
  *   <Mask3Input v-model="price" :mask="{ mask: 'currency', currency: 'TRY' }" unmasked />
+ *   const { group, value, valid } = useMask3Card(numberRef, expiryRef, cvcRef);
  */
-import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type App, type Directive, type PropType } from 'vue';
+import { defineComponent, h, onBeforeUnmount, onMounted, ref, shallowRef, watch, type App, type Directive, type PropType, type Ref } from 'vue';
+import { card, type CardGroup, type CardOptions, type CardValue } from '../card';
 import { Mask3, normalizeOptions } from '../core/Mask3';
 import type { CheckResult, Mask3Options, MaskInput } from '../types';
 
@@ -67,6 +69,25 @@ export const Mask3Input = defineComponent({
         return () => h('input', { ...attrs, ref: el });
     },
 });
+
+/** Bind three input refs into a card group (see `@ozankurt/mask3/card`) once mounted; `value` and `valid` follow every change. */
+export function useMask3Card(number: Ref<HTMLInputElement | null>, expiry: Ref<HTMLInputElement | null>, cvc: Ref<HTMLInputElement | null>, options: Omit<CardOptions, 'number' | 'expiry' | 'cvc'> = {}) {
+    const group = shallowRef<CardGroup | null>(null);
+    const value = ref<CardValue | null>(null);
+    const valid = ref(false);
+    onMounted(() => {
+        const g = card({ ...options, number: number.value!, expiry: expiry.value!, cvc: cvc.value! });
+        const sync = (): void => {
+            value.value = g.value;
+            valid.value = g.valid;
+        };
+        g.on('change', sync);
+        sync();
+        group.value = g;
+    });
+    onBeforeUnmount(() => group.value?.destroy());
+    return { group, value, valid };
+}
 
 export const mask3Plugin = {
     install(app: App): void {
