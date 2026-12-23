@@ -188,6 +188,7 @@ export function card(options: CardOptions): CardGroup {
 
     const okOf = (m: Mask3): boolean => m.value !== '' && m.isComplete() && m.isValid();
     const ok = masks.map(okOf);
+    const last = masks.map((m) => m.unmaskedValue);
     const value = (): CardValue => {
         const [y, m] = exp.unmaskedValue.split('-');
         return { number: num.unmaskedValue, brand, expMonth: m ? Number(m) : null, expYear: y ? Number(y) : null, cvc: cvc.unmaskedValue };
@@ -219,7 +220,10 @@ export function card(options: CardOptions): CardGroup {
         const el = els[i]!;
         // Move on only after the user completed this field at its end; never for code changes, invalid values or numbers that may grow.
         const full = i || num.unmaskedValue.length >= (MAX_DIGITS[brand!] ?? 19);
-        if (now && full && !ok[i] && editing === el && i < 2 && doc.activeElement === el && el.selectionStart === el.value.length) caretToEnd(els[i + 1]!);
+        // A valid value pasted over another valid one also counts as completing the field.
+        const fresh = !ok[i] || last[i] !== m.unmaskedValue;
+        last[i] = m.unmaskedValue;
+        if (now && full && fresh && editing === el && i < 2 && doc.activeElement === el && el.selectionStart === el.value.length) caretToEnd(els[i + 1]!);
         ok[i] = now;
         if (editing === el) editing = null;
         // A brand change re-validates the code (3 or 4 digits).
@@ -256,6 +260,7 @@ export function card(options: CardOptions): CardGroup {
         handlers.set('change', new Set([fn as (p: never) => void]));
     }
 
+    let destroyed = false;
     const group: CardGroup = {
         number: num,
         expiry: exp,
@@ -279,6 +284,9 @@ export function card(options: CardOptions): CardGroup {
             return () => set.delete(fn as (p: never) => void);
         },
         destroy() {
+            // Once only: a replaced group's late destroy() must not strip the group that replaced it.
+            if (destroyed) return;
+            destroyed = true;
             cleanups.forEach((fn) => fn());
             cleanups.length = 0;
             clearTimeout(timer);

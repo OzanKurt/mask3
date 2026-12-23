@@ -120,6 +120,15 @@ describe('card group', () => {
         expect(document.activeElement).toBe(expiry);
     });
 
+    it('moves on when a valid number is pasted over another valid number', () => {
+        const { number, expiry } = setup();
+        typeInto(number, '6212345678901232'); // UnionPay, valid, stays: it may have 19 digits
+        expect(document.activeElement).toBe(number);
+        number.setSelectionRange(0, number.value.length);
+        paste(number, VISA);
+        expect(document.activeElement).toBe(expiry);
+    });
+
     it('does not move on when a digit in the middle is corrected', () => {
         const { number, group } = setup();
         group.number.value = '4243424242424242'; // one wrong digit, fails Luhn
@@ -163,8 +172,13 @@ describe('card group', () => {
         cvc.focus();
         cvc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', repeat: true, bubbles: true, cancelable: true }));
         expect(document.activeElement).toBe(cvc);
-        card({ number, expiry, cvc });
+        const first = card({ number, expiry, cvc });
+        const second = card({ number, expiry, cvc });
         expect(document.querySelectorAll('[aria-live]')).toHaveLength(1);
+        first.destroy(); // late destroy of a replaced group leaves the live one intact
+        expect(number.getAttribute('aria-describedby')).toContain(document.querySelector('[aria-live]')!.id);
+        expect(number.style.length).toBeGreaterThan(0);
+        second.destroy();
     });
 
     it('keeps the live region outside an input group', () => {
