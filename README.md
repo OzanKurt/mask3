@@ -8,6 +8,7 @@ Input masks with validation built in. Zero runtime dependencies, no third-party 
 - **Typed values**: `unmaskedValue` is what you store (digits, ISO date, `"1234.5"`), `typedValue` is a number or `Date`.
 - **Validation mode**: errors go through `setCustomValidity`, `aria-invalid` appears once the user leaves the field, messages in en, tr, de, fr, es. `validateForm()` shows every field's error the same way, tel3 phones included.
 - **Caret-safe editing**: insert, delete and paste anywhere; Backspace on a literal removes the character before it. Ctrl+Z / Ctrl+Y work, dates overwrite in place, ArrowUp / ArrowDown step numbers, pasted `1,234.56` and `1.234,56` both land right, and an optional visible template (`(53_) ___`).
+- **Card group**: number, expiry and security code fields with a brand badge inside, brand-aware CVC length and auto-advance, like Stripe's card fields.
 - **Every stack**: plain JS, `data-mask` attributes, React, Vue, Alpine, Svelte, Angular, jQuery, Laravel (rules + Blade component), Livewire.
 - **Agent friendly**: JSON-serializable options, `describe(mask)` returns a plain-language summary, errors say how to fix the call. See [skills/mask3/SKILL.md](skills/mask3/SKILL.md).
 
@@ -164,6 +165,62 @@ maskSelect3(createSelect3('#plates', { tags: true, tokenSeparators: [','] }), 'p
 
 The tag input is masked and only complete, valid values become tags. Keep the mask's literals out of `tokenSeparators`.
 
+## Card group
+
+Card number, expiry and security code fields that work as one, like Stripe's card fields.
+
+![A card form with "Card number" holding 4242 4242 4242 4242 and a VISA badge inside the field on the right, an empty "Expiration (MM/YY)" field showing its MM / YY placeholder, and "Security code" holding 123 with a small card-back icon inside on the right.](docs/images/card-group.png)
+
+```js
+import { card } from '@ozankurt/mask3/card';
+import '@ozankurt/mask3/css'; // positions the icons inside the inputs
+
+const group = card({ number: '#cc', expiry: '#exp', cvc: '#cvc', brands: ['visa', 'mastercard', 'troy'], onChange: (v) => {} });
+group.valid;     // all three complete and valid
+group.complete;  // all three filled in
+group.brand;     // 'visa', 'amex', ... or null
+group.value;     // { number: '4242424242424242', brand: 'visa', expMonth: 3, expYear: 2031, cvc: '123' }
+group.on('change' | 'complete' | 'brand', fn); // returns an unsubscribe; also DOM events mask3:card-change etc. on the number input
+group.number; group.expiry; group.cvc;          // the Mask3 instances
+group.destroy();
+```
+
+- **Number**: the `card` preset (Luhn, brand-aware grouping). A brand badge sits inside the field on the right (a generic card while unknown): visa, mastercard, amex, troy, discover, unionpay, jcb, diners, maestro. The badge is a background, so screen readers skip it; the brand is announced once in a polite live region the input is described by ("Card brand: Visa", in en, tr, de, fr, es).
+- **Expiry**: the `expiry` preset shown as `03 / 31` with the placeholder `MM / YY` (unless the input has one). Forms still post `03/31`, what the preset posts on its own; `group.expiry.unmaskedValue` is `2031-03`. Past months are invalid.
+- **Security code**: 4 digits for Amex (a card-front icon), 3 for every other brand (a card-back icon with "123"), 3 or 4 while the brand is unknown.
+- **Focus**: when the user completes a field with a valid value, focus moves on (number, expiry, code); Backspace in an empty field goes back to the end of the previous one. Values set from code and invalid pastes never move focus.
+- Each input keeps its own native validity, so `required`, `checkValidity()` and `validateForm()` work as for any masked input.
+
+The icons are small inline SVGs drawn in brand-like colours (not the brands' logos) and set as data URIs; nothing is fetched. A strict Content Security Policy needs `img-src data:` for them. The icon sizes follow `--mask3-card-icon-width` (default `1.75em`); Bootstrap's `.is-invalid` icon takes the badge's place while a field is invalid.
+
+![The same card form with an American Express number grouped 4, 6 and 5 digits and an AMEX badge, the expiry 12 / 30, and a 4-digit security code 1234 with a card-front icon.](docs/images/card-group-amex.png)
+
+Without JavaScript setup, mark a wrapper and its three inputs; the global script (or `import '@ozankurt/mask3/auto'`) sets them up and loads the card module only when such a group is on the page:
+
+```html
+<div data-mask3-card data-mask3-card-brands="visa,mastercard" data-mask3-card-locale="tr">
+    <input name="cc_number" data-mask3-card="number">
+    <input name="cc_exp" data-mask3-card="expiry">
+    <input name="cc_cvc" data-mask3-card="cvc">
+</div>
+```
+
+React and Vue take three refs:
+
+```jsx
+import { useMask3Card } from '@ozankurt/mask3/react';
+const group = useMask3Card({ number, expiry, cvc }, { onChange: setCard }); // group.current is the controller
+```
+
+```js
+import { useMask3Card } from '@ozankurt/mask3/vue';
+const { group, value, valid } = useMask3Card(numberRef, expiryRef, cvcRef);
+```
+
+In Alpine, Svelte, Angular and jQuery pages use the data attributes. In Laravel, `<x-mask3::card />` renders the three labelled inputs with `autocomplete` `cc-number`, `cc-exp` and `cc-csc`; the [laravel-mask3 README](https://github.com/OzanKurt/laravel-mask3#card-group) shows the server rules for the three posted values.
+
+**Security note.** This group formats and validates card data in your own page. Unlike Stripe Elements, whose fields live in Stripe's iframe so the card number never touches your page (keeping you in the lightest PCI DSS scope, SAQ A), card data typed here is in your DOM and form. If you take payments, prefer your payment provider's hosted fields; use this where your system is meant to handle card data and is in PCI DSS scope for it. Never log or store the full number or CVC.
+
 ## Frameworks
 
 ```jsx
@@ -204,7 +261,7 @@ mask3 formats in a capture-phase `input` listener, so `x-model`, `v-model` and R
 
 ## Laravel
 
-`ozankurt/laravel-mask3` adds `tckn`, `vkn`, `iban`, `card`, `plate_tr`, `isbn`, `ean13`, `imei`, `postal_tr` and `swift` rules (plus `Mask` for patterns), an unmask helper, `<x-mask3::input>` and `@mask3Scripts` served from your own domain. See [OzanKurt/laravel-mask3](https://github.com/OzanKurt/laravel-mask3).
+`ozankurt/laravel-mask3` adds `tckn`, `vkn`, `iban`, `card`, `plate_tr`, `isbn`, `ean13`, `imei`, `postal_tr` and `swift` rules (plus `Mask` for patterns), an unmask helper, `<x-mask3::input>`, `<x-mask3::card>` and `@mask3Scripts` served from your own domain. See [OzanKurt/laravel-mask3](https://github.com/OzanKurt/laravel-mask3).
 
 ## Where the ideas come from
 

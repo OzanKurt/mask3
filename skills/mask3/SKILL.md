@@ -16,6 +16,7 @@ Masks format while typing and validate. Pick the shortest form that does the job
 | Format/validate a string, no input (tables, emails, Zod) | `format`, `formatUnmasked`, `unformat`, `check` |
 | Show errors for a whole form | `validateForm(form, { invalidClass, feedbackClass })` |
 | Phone numbers | tel3, not a mask; add `tel3Field(phone)` to `validateForm` |
+| Card number + expiry + CVC as one form | `card({ number, expiry, cvc })` from `@ozankurt/mask3/card`, `<div data-mask3-card>`, `<x-mask3::card />`; card data is then in your page (PCI DSS scope): prefer the payment provider's hosted fields for payments |
 | Tags that must match a format | `maskSelect3(select3, mask)` |
 | Server rule | `tckn`, `vkn`, `iban:TR`, `card:visa,troy`, `plate_tr`, `isbn`, `ean13`, `imei`, `postal_tr`, `swift`, `new Mask('99-99')` |
 
