@@ -281,15 +281,13 @@ export class Mask3 {
     private applyText(text: string, caret: number, deleting: boolean, fromUser: boolean, record = true): void {
         const el = this.el;
         const eager = this.opts.eager && !deleting;
-        const c = this.m.conform(text, eager);
+        let c = this.m.conform(text, eager);
         // Deleting "(532) 1" back to "(532) " should not leave the ") " behind.
         if (deleting && !c.complete) {
             let n = c.value.length;
             while (n > 0 && !c.slots[n - 1]) n--;
-            if (n < c.value.length && c.slots.some(Boolean)) {
-                c.value = c.value.slice(0, n);
-                c.slots = c.slots.slice(0, n);
-            }
+            // Conform again: the dropped literal may have opened an optional part ("4242 ... 4242 " of a 19-digit card).
+            if (n < c.value.length && c.slots.some(Boolean)) c = { ...this.m.conform(c.value.slice(0, n), false), rejected: c.rejected };
         }
         const unmasked = this.m.unmask(c);
         if (fromUser && !this.m.accept(c, unmasked)) {
