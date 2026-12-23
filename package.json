@@ -1,6 +1,6 @@
 {
     "name": "@ozankurt/mask3",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "description": "Dependency-free input masks with built-in validation: pattern, number, currency, date, IBAN, card, TCKN and more. Typed values, caret-safe editing, native form validation, adapters for every stack.",
     "type": "module",
     "license": "MIT",
