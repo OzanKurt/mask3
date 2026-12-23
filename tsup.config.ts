@@ -8,6 +8,7 @@ export default defineConfig([
         entry: {
             index: 'src/index.ts',
             form: 'src/form.ts',
+            card: 'src/card.ts',
             select3: 'src/select3.ts',
             tel3: 'src/tel3.ts',
             auto: 'src/auto.ts',

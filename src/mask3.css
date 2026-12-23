@@ -19,3 +19,15 @@
 @media (prefers-reduced-motion: reduce) {
     [data-mask3-reject] { animation: none; }
 }
+/*
+ * Card group: the brand badge (number) and the security code icon (cvc) sit inside the input on the right.
+ * card() sets --mask3-card-icon to an inline SVG; nothing is fetched. input.* outranks .form-control padding.
+ * Bootstrap's .is-invalid icon replaces the badge while the field is invalid.
+ */
+input.mask3-card-icon {
+    padding-right: calc(var(--mask3-card-icon-width, 1.75em) + 1.25em);
+    background-image: var(--mask3-card-icon);
+    background-repeat: no-repeat;
+    background-position: right 0.65em center;
+    background-size: var(--mask3-card-icon-width, 1.75em) auto;
+}

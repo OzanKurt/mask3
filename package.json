@@ -17,6 +17,10 @@
             "types": "./dist/form.d.ts",
             "default": "./dist/form.js"
         },
+        "./card": {
+            "types": "./dist/card.d.ts",
+            "default": "./dist/card.js"
+        },
         "./select3": {
             "types": "./dist/select3.d.ts",
             "default": "./dist/select3.js"

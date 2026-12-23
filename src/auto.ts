@@ -4,12 +4,16 @@
  *
  *   <input name="iban" data-mask="iban" data-mask-hidden-name="iban_raw">
  *   <form data-mask3-validate data-mask3-invalid-class="is-invalid" data-mask3-feedback-class="invalid-feedback d-block">
+ *   <div data-mask3-card data-mask3-card-brands="visa,mastercard">  with inputs data-mask3-card="number|expiry|cvc"
  */
 import { Mask3 } from './core/Mask3';
 import { fromDataset } from './dataset';
 import { validateForm, type FormValidator } from './form';
+import type { CardBrand } from './presets/checksums';
 
 const forms = new WeakMap<HTMLFormElement, FormValidator>();
+const cards = new WeakSet<Element>();
+const CARD = '[data-mask3-card]:not(input)';
 
 function scan(root: ParentNode): void {
     const els = root instanceof Element && root.matches('[data-mask]') ? [root] : [];
@@ -28,6 +32,17 @@ function scan(root: ParentNode): void {
     for (const form of fs) {
         if (forms.has(form)) continue;
         forms.set(form, validateForm(form, { invalidClass: form.dataset.mask3InvalidClass, feedbackClass: form.dataset.mask3FeedbackClass, locale: form.dataset.mask3Locale }));
+    }
+    const groups = root instanceof HTMLElement && root.matches(CARD) ? [root] : [];
+    groups.push(...Array.from(root.querySelectorAll<HTMLElement>(CARD)));
+    for (const g of groups) {
+        if (cards.has(g)) continue;
+        cards.add(g);
+        const field = (role: string) => g.querySelector<HTMLInputElement>(`input[data-mask3-card="${role}"]`)!;
+        // Loaded on demand: pages without a card group never download the card module.
+        import('./card')
+            .then(({ card }) => card({ number: field('number'), expiry: field('expiry'), cvc: field('cvc'), brands: g.dataset.mask3CardBrands?.split(',').map((b) => b.trim() as CardBrand), locale: g.dataset.mask3CardLocale }))
+            .catch((err) => console.error(err));
     }
 }
 
