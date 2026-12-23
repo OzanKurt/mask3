@@ -141,7 +141,7 @@ It validates every field (masks, `required`, `type=email`, `pattern`), shows mes
 
 ![A Turkish ID number field with a red border and the message "This number is not valid. Check it for typos." under it.](docs/images/tckn-invalid.png)
 
-![Two fields in a dark scheme: a valid Turkish ID number, and a delivery date outlined in red with "Must be 01.01.2027 or later/higher." under it.](docs/images/dark.png)
+![Two fields in a dark scheme: a valid Turkish ID number, and a delivery date outlined in red with "Must be at least 01.01.2027." under it.](docs/images/dark.png)
 
 ### With tel3
 
