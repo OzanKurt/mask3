@@ -26,6 +26,14 @@ for (const [id, options] of Object.entries(masks)) {
     show();
 }
 
+const group = Mask3.card({ number: '#cc-number', expiry: '#cc-exp', cvc: '#cc-csc', locale: 'en' });
+const groupOutput = document.querySelector('output[for="cc-number"]');
+const showGroup = ({ brand }) => {
+    groupOutput.textContent = [`brand: ${brand ?? 'unknown'}`, group.valid && 'valid'].filter(Boolean).join(' · ');
+};
+group.on('change', showGroup);
+showGroup(group.value);
+
 document.querySelectorAll('form').forEach((form) => Mask3.validateForm(form));
 
 document.fonts.ready.then(() => {

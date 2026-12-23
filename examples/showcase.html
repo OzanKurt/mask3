@@ -47,6 +47,8 @@
         input { width: 100%; padding: 9px 12px; background: var(--color-surface); color: inherit; border: 1px solid var(--color-border); border-radius: 8px; font: 16px/1.5 ui-monospace, Consolas, monospace; }
         input:focus { outline: 2px solid var(--color-primary-600); outline-offset: 1px; }
         output { font-size: 12px; color: var(--color-muted); }
+        .card-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+        .card-row > div { display: grid; gap: 6px; }
     </style>
 </head>
 <body>
@@ -81,6 +83,21 @@
             <input id="date">
             <output for="date"></output>
         </form>
+        <div class="field" id="field-cardgroup">
+            <label for="cc-number">Card number</label>
+            <input id="cc-number" name="cc_number" placeholder="1234 1234 1234 1234">
+            <div class="card-row">
+                <div>
+                    <label for="cc-exp">Expiration (MM/YY)</label>
+                    <input id="cc-exp" name="cc_exp">
+                </div>
+                <div>
+                    <label for="cc-csc">Security code</label>
+                    <input id="cc-csc" name="cc_csc" placeholder="CVC">
+                </div>
+            </div>
+            <output for="cc-number"></output>
+        </div>
     </main>
     <script src="../dist/mask3.global.js"></script>
     <script src="./showcase.js"></script>

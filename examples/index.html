@@ -38,6 +38,14 @@
         <div class="row"><label for="mac">MAC</label><div><input id="mac" data-mask="mac"><output></output></div></div>
         <div class="row"><label for="ipv6">IPv6</label><div><input id="ipv6" data-mask="ipv6"><output></output></div></div>
 
+        <h2>Kart grubu</h2>
+        <p>Marka rozeti ve güvenlik kodu simgesi alanın içinde; alan dolunca imleç sonrakine geçer, boş alanda Backspace öncekine döner. Kart verisi sayfanızda kalır: ödeme alıyorsanız sağlayıcınızın barındırılan alanlarını tercih edin.</p>
+        <div data-mask3-card>
+            <div class="row"><label for="cc-number">Kart numarası</label><div><input id="cc-number" name="cc_number" data-mask3-card="number"><output></output></div></div>
+            <div class="row"><label for="cc-exp">Son kullanma (AA/YY)</label><div><input id="cc-exp" name="cc_exp" data-mask3-card="expiry"><output></output></div></div>
+            <div class="row"><label for="cc-csc">Güvenlik kodu</label><div><input id="cc-csc" name="cc_csc" data-mask3-card="cvc"><output></output></div></div>
+        </div>
+
         <h2>Kodlar ve numaralar</h2>
         <div class="row"><label for="isbn">ISBN</label><div><input id="isbn" data-mask="isbn"><output></output></div></div>
         <div class="row"><label for="ean">EAN-13</label><div><input id="ean" data-mask="ean13"><output></output></div></div>
@@ -73,7 +81,7 @@
             const m = Mask3.Mask3.get(el);
             if (!m) return;
             const t = m.typedValue;
-            el.nextElementSibling.textContent = JSON.stringify({ unmasked: m.unmaskedValue, typed: t instanceof Date ? t.toISOString() : t, meta: m.meta, error: m.error });
+            el.parentElement.querySelector('output').textContent = JSON.stringify({ unmasked: m.unmaskedValue, typed: t instanceof Date ? t.toISOString() : t, meta: m.meta, error: m.error });
         };
         document.addEventListener('mask3:accept', (e) => show(e.target));
         document.querySelectorAll('[data-mask]').forEach(show);

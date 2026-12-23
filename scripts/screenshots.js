@@ -18,12 +18,15 @@ const VIEWPORT = { width: 1000, height: 800 };
 const PAD = 16;
 
 // `type` maps a field to what is typed into it; `blur` leaves the last field so its error shows.
+// `clip` names the field boxes to capture when they are not field-<input id>; `unfocus` drops the focus ring.
 const SHOTS = [
     { file: 'phone.png', type: { phone: '5321' }, scheme: 'light' },
     { file: 'currency.png', type: { amount: '1250000,50' }, scheme: 'light' },
     { file: 'iban.png', type: { iban: 'tr330006100519786457841326' }, scheme: 'light' },
     { file: 'card.png', type: { card: '378282246310005' }, scheme: 'light' },
     { file: 'tckn-invalid.png', type: { tckn: '10000000145' }, blur: true, scheme: 'light' },
+    { file: 'card-group.png', type: { 'cc-number': '4242424242424242', 'cc-csc': '123' }, clip: ['cardgroup'], unfocus: true, scheme: 'light' },
+    { file: 'card-group-amex.png', type: { 'cc-number': '378282246310005', 'cc-exp': '1230', 'cc-csc': '1234' }, clip: ['cardgroup'], unfocus: true, scheme: 'light' },
     { file: 'dark.png', type: { tckn: '10000000146', date: '15082026' }, blur: true, scheme: 'dark' },
 ];
 
@@ -45,8 +48,9 @@ try {
             await page.locator(`#${fields.at(-1)}`).blur();
             await page.locator('.mask3-feedback').waitFor();
         }
+        if (shot.unfocus) await page.evaluate(() => document.activeElement?.blur());
 
-        const boxes = await Promise.all(fields.map((field) => page.locator(`#field-${field}`).boundingBox()));
+        const boxes = await Promise.all((shot.clip ?? fields).map((field) => page.locator(`#field-${field}`).boundingBox()));
         const x = Math.min(...boxes.map((b) => b.x)) - PAD;
         const y = Math.min(...boxes.map((b) => b.y)) - PAD;
         const right = Math.max(...boxes.map((b) => b.x + b.width)) + PAD;
