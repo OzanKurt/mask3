@@ -82,11 +82,11 @@ const BRANDS: Record<CardBrand, [name: string, icon: string]> = {
 
 // Neutral icons are drawn in the input's own text colour, so they follow light and dark schemes.
 const outline = (c: string): string => `<rect x=".75" y=".75" width="30.5" height="18.5" rx="2.5" fill="none" stroke="${c}" stroke-width="1.5"/>`;
-const generic = (c: string): string => `<g opacity=".55">${outline(c)}<rect x="4.5" y="5" width="6" height="4.5" rx="1" fill="${c}"/><path d="M4.5 14.5h9m3 0h5" stroke="${c}" stroke-width="1.5"/></g>`;
+const generic = (c: string): string => `<g opacity=".6">${outline(c)}<rect x="4.5" y="5" width="6" height="4.5" rx="1" fill="${c}"/><path d="M4.5 14.5h9m3 0h5" stroke="${c}" stroke-width="1.5"/></g>`;
 const back = (c: string): string =>
-    `<g opacity=".55">${outline(c)}<rect x="1" y="3.5" width="30" height="3.5" fill="${c}"/><rect x="12.5" y="9.5" width="16" height="7" rx="1.5" fill="none" stroke="${c}"/>${text(20.5, 15.2, 6, '123', c)}</g>`;
+    `<g opacity=".6">${outline(c)}<rect x="1" y="3.5" width="30" height="3.5" fill="${c}"/><rect x="11.5" y="9" width="17.5" height="8" rx="1.5" fill="none" stroke="${c}"/>${text(20.25, 15.5, 7, '123', c)}</g>`;
 const front4 = (c: string): string =>
-    `<g opacity=".55">${outline(c)}<rect x="15.5" y="3.5" width="13" height="6.5" rx="1.2" fill="none" stroke="${c}"/>${text(22, 8.6, 5, '1234', c)}<path d="M4 14.5h6m2 0h6m2 0h6" stroke="${c}" stroke-width="1.5"/></g>`;
+    `<g opacity=".6">${outline(c)}<rect x="13.5" y="3" width="15.5" height="7.5" rx="1.2" fill="none" stroke="${c}"/>${text(21.25, 8.9, 6, '1234', c)}<path d="M4 14.5h6m2 0h6m2 0h6" stroke="${c}" stroke-width="1.5"/></g>`;
 
 const ICON = 'mask3-card-icon';
 const VAR = '--mask3-card-icon';
