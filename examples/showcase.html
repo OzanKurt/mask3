@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>mask3 showcase</title>
+    <link rel="stylesheet" href="../dist/mask3.css">
+    <style>
+        /*
+         * A checkout form with one input per feature. The page styles its own inputs;
+         * ?scheme=dark only swaps the --color-* tokens.
+         */
+        :root {
+            color-scheme: light;
+            --color-surface: #ffffff;
+            --color-surface-muted: #f3f4f6;
+            --color-content: #111827;
+            --color-muted: #6b7280;
+            --color-border: #d1d5db;
+            --color-primary-600: #2563eb;
+        }
+
+        :root[data-scheme="dark"] {
+            color-scheme: dark;
+            --color-surface: #1d212a;
+            --color-surface-muted: #0f1115;
+            --color-content: #e5e7eb;
+            --color-muted: #9ca3af;
+            --color-border: #3b4252;
+            --color-primary-600: #7c9cff;
+            --mask3-error: #f87171;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--color-surface-muted);
+            color: var(--color-content);
+            font: 400 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+
+        main { width: 880px; margin: 40px auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+
+        .field { display: grid; gap: 6px; padding: 18px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; }
+        label { font-weight: 600; font-size: 13px; }
+        input { width: 100%; padding: 9px 12px; background: var(--color-surface); color: inherit; border: 1px solid var(--color-border); border-radius: 8px; font: 16px/1.5 ui-monospace, Consolas, monospace; }
+        input:focus { outline: 2px solid var(--color-primary-600); outline-offset: 1px; }
+        output { font-size: 12px; color: var(--color-muted); }
+    </style>
+</head>
+<body>
+    <main>
+        <div class="field" id="field-phone">
+            <label for="phone">Phone</label>
+            <input id="phone">
+            <output for="phone"></output>
+        </div>
+        <div class="field" id="field-amount">
+            <label for="amount">Amount</label>
+            <input id="amount">
+            <output for="amount"></output>
+        </div>
+        <div class="field" id="field-iban">
+            <label for="iban">IBAN</label>
+            <input id="iban">
+            <output for="iban"></output>
+        </div>
+        <div class="field" id="field-card">
+            <label for="card">Card number</label>
+            <input id="card">
+            <output for="card"></output>
+        </div>
+        <form class="field" id="field-tckn">
+            <label for="tckn">TCKN (Turkish ID number)</label>
+            <input id="tckn">
+            <output for="tckn"></output>
+        </form>
+        <form class="field" id="field-date">
+            <label for="date">Delivery date</label>
+            <input id="date">
+            <output for="date"></output>
+        </form>
+    </main>
+    <script src="../dist/mask3.global.js"></script>
+    <script src="./showcase.js"></script>
+</body>
+</html>

@@ -101,6 +101,7 @@
         "build": "tsup && node scripts/build-angular.mjs && node scripts/copy-assets.mjs && node scripts/size.mjs",
         "test": "vitest run",
         "typecheck": "tsc --noEmit",
+        "screenshots": "node scripts/screenshots.js",
         "prepublishOnly": "npm test && npm run build"
     },
     "peerDependencies": {
@@ -138,6 +139,7 @@
         "@angular/core": "^21.2.27",
         "@angular/forms": "^21.2.27",
         "@angular/platform-browser": "^21.2.27",
+        "@playwright/test": "1.63.0",
         "@types/jquery": "^4.0.1",
         "@types/react": "^18.3.33",
         "alpinejs": "^3.17.6",

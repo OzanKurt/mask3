@@ -11,6 +11,10 @@ Input masks with validation built in. Zero runtime dependencies, no third-party 
 - **Every stack**: plain JS, `data-mask` attributes, React, Vue, Alpine, Svelte, Angular, jQuery, Laravel (rules + Blade component), Livewire.
 - **Agent friendly**: JSON-serializable options, `describe(mask)` returns a plain-language summary, errors say how to fix the call. See [skills/mask3/SKILL.md](skills/mask3/SKILL.md).
 
+![An IBAN field holding TR33 0006 1005 1978 6457 8413 26 in groups of four, with its unmasked value, country TR and "valid" underneath.](docs/images/iban.png)
+
+Every image in this README is captured from `examples/showcase.html` with `npm run screenshots`.
+
 ## Install
 
 ```bash
@@ -48,6 +52,10 @@ createMask3(el, { mask: 'currency', currency: 'EUR', locale: 'de', max: 10000 })
 createMask3(el, { mask: 'iban', countries: ['TR'], hiddenName: 'iban' });
 createMask3(el, ['9999 9999', '99 99 99 99 99']);
 ```
+
+![A phone field mid-typing, showing (532) 1__ __ __ with the rest of the template still open and the unmasked value 5321 underneath.](docs/images/phone.png)
+
+![An amount field formatted as Turkish lira, ₺1.250.000,50, with the unmasked value 1250000.50 underneath.](docs/images/currency.png)
 
 | Preset | Options | Unmasked value |
 |---|---|---|
@@ -91,6 +99,8 @@ Options can be flat: controller keys stay, everything else goes to the mask spec
 | `overwrite` | preset | typing in the middle replaces instead of shifting (on for dates and times) |
 | `step` | `1` | number masks: ArrowUp / ArrowDown change the value by this much |
 
+![A card number field holding an American Express number grouped 4, 6 and 5 digits, with brand amex and "valid" underneath.](docs/images/card.png)
+
 ## Instance
 
 ```js
@@ -128,6 +138,10 @@ validateForm('#signup', { invalidClass: 'is-invalid', feedbackClass: 'invalid-fe
 ```
 
 It validates every field (masks, `required`, `type=email`, `pattern`), shows messages after a submit attempt or when a field is left, updates them while typing, focuses the first error and stops an invalid submit before other submit handlers (Livewire, fetch code). Declarative: `<form data-mask3-validate data-mask3-invalid-class="is-invalid">`.
+
+![A Turkish ID number field with a red border and the message "This number is not valid. Check it for typos." under it.](docs/images/tckn-invalid.png)
+
+![Two fields in a dark scheme: a valid Turkish ID number, and a delivery date outlined in red with "Must be 01.01.2027 or later/higher." under it.](docs/images/dark.png)
 
 ### With tel3
 
@@ -203,6 +217,7 @@ mask3 formats in a capture-phase `input` listener, so `x-model`, `v-model` and R
 ```bash
 npm test          # vitest (jsdom)
 npm run typecheck
+npm run screenshots  # recapture docs/images/ from the showcase (run the build first; needs the mask3.localhost vhost or SCREENSHOT_BASE)
 npm run build     # tsup, Angular ngc, assets, size report; also refreshes ../laravel-mask3/resources/dist if checked out there
 cd ../laravel-mask3 && vendor/bin/pest
 ```
