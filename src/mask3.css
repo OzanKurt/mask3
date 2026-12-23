@@ -31,6 +31,10 @@ input.mask3-card-icon {
     background-position: right 0.65em center;
     background-size: var(--mask3-card-icon-width, 1.75em) auto;
 }
+/* Doubled class: room for the icon even against .input-group-sm > .form-control and similar padding rules. */
+input.mask3-card-icon.mask3-card-icon {
+    padding-right: calc(var(--mask3-card-icon-width, 1.75em) + 1.25em);
+}
 /* Layout of the Blade <x-mask3::card> group: number on its own row, expiry and security code side by side. */
 .mask3-card-group, .mask3-card-field { display: grid; gap: var(--mask3-card-gap, 0.75rem); }
 .mask3-card-field { gap: 0.25rem; }

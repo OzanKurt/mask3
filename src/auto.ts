@@ -33,12 +33,14 @@ function scan(root: ParentNode): void {
         if (forms.has(form)) continue;
         forms.set(form, validateForm(form, { invalidClass: form.dataset.mask3InvalidClass, feedbackClass: form.dataset.mask3FeedbackClass, locale: form.dataset.mask3Locale }));
     }
-    const groups = root instanceof HTMLElement && root.matches(CARD) ? [root] : [];
+    // An input added later into a wrapper (Livewire, htmx) completes the group from its closest wrapper.
+    const near = root instanceof Element ? root.closest<HTMLElement>(CARD) : null;
+    const groups = near ? [near] : [];
     groups.push(...Array.from(root.querySelectorAll<HTMLElement>(CARD)));
     for (const g of groups) {
-        if (cards.has(g)) continue;
-        cards.add(g);
         const field = (role: string) => g.querySelector<HTMLInputElement>(`input[data-mask3-card="${role}"]`)!;
+        if (cards.has(g) || !field('number') || !field('expiry') || !field('cvc')) continue;
+        cards.add(g);
         // Loaded on demand: pages without a card group never download the card module.
         import('./card')
             .then(({ card }) => card({ number: field('number'), expiry: field('expiry'), cvc: field('cvc'), brands: g.dataset.mask3CardBrands?.split(',').map((b) => b.trim() as CardBrand), locale: g.dataset.mask3CardLocale }))

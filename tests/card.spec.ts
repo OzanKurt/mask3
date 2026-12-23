@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { card, type CardValue } from '../src/card';
 import { autoMask } from '../src/auto';
-import { backspace, paste, typeInto } from './helpers';
+import { backspace, caret, paste, typeInto } from './helpers';
 
 const VISA = '4242424242424242';
 const MC = '5555555555554444';
@@ -46,7 +46,8 @@ describe('card group', () => {
 
         group.number.value = MC;
         expect(group.brand).toBe('mastercard');
-        expect(icon(number)).toContain('<circle');
+        expect(icon(number)).toContain('>MC<');
+        expect(icon(number)).not.toContain('<circle');
         group.number.value = AMEX;
         expect(group.brand).toBe('amex');
         expect(icon(number)).toContain('>AMEX<');
@@ -91,9 +92,8 @@ describe('card group', () => {
     });
 
     it('does not move on for code changes, invalid values or an invalid paste', () => {
-        const { number, expiry } = setup();
+        const { number, expiry, group: g } = setup();
         number.focus();
-        const g = card({ number, expiry, cvc: '#cvc' });
         g.number.value = VISA;
         expect(document.activeElement).toBe(number);
         g.number.value = '';
@@ -107,6 +107,81 @@ describe('card group', () => {
         expect(document.activeElement).toBe(expiry);
         typeInto(expiry, '0124'); // expired
         expect(document.activeElement).toBe(expiry);
+    });
+
+    it('moves on from the number only at the brand\'s longest length', () => {
+        const { number, expiry, group } = setup();
+        typeInto(number, '6212345678901232'); // UnionPay, Luhn-valid at 16, may have 19
+        expect(group.brand).toBe('unionpay');
+        expect(group.number.isValid()).toBe(true);
+        expect(document.activeElement).toBe(number);
+        group.number.value = '';
+        typeInto(number, AMEX);
+        expect(document.activeElement).toBe(expiry);
+    });
+
+    it('does not move on when a digit in the middle is corrected', () => {
+        const { number, group } = setup();
+        group.number.value = '4243424242424242'; // one wrong digit, fails Luhn
+        caret(number, 4);
+        backspace(number);
+        typeInto(number, '2');
+        expect(group.number.isValid()).toBe(true);
+        expect(number.selectionStart).toBe(5); // after the eager space, still mid-value
+        expect(document.activeElement).toBe(number);
+    });
+
+    it('turns a four-digit year from paste or autofill into two digits', () => {
+        const { expiry, cvc, group } = setup();
+        paste(expiry, '12/2030');
+        expect(expiry.value).toBe('12 / 30');
+        expect(group.expiry.unmaskedValue).toBe('2030-12');
+        expect(document.activeElement).toBe(cvc);
+        group.expiry.value = '';
+        expiry.value = '1 / 2031'; // autofill writes the value and fires input
+        expiry.dispatchEvent(new Event('input', { bubbles: true }));
+        expect(expiry.value).toBe('01 / 31');
+        group.expiry.value = '';
+        paste(expiry, '122030');
+        expect(group.expiry.unmaskedValue).toBe('2030-12');
+        expect(posted(expiry.form!).get('exp')).toBe('12/30');
+    });
+
+    it('fires change once when a brand change shortens the code', () => {
+        const { group } = setup();
+        group.number.value = AMEX;
+        group.cvc.value = '1234';
+        const change = vi.fn();
+        group.on('change', change);
+        group.number.value = VISA;
+        expect(change).toHaveBeenCalledTimes(1);
+        expect(change.mock.calls[0]![0]).toMatchObject({ brand: 'visa', cvc: '123' });
+    });
+
+    it('ignores held Backspace and a second card() on the same inputs replaces the first', () => {
+        const { number, expiry, cvc } = setup();
+        cvc.focus();
+        cvc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', repeat: true, bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(cvc);
+        card({ number, expiry, cvc });
+        expect(document.querySelectorAll('[aria-live]')).toHaveLength(1);
+    });
+
+    it('keeps the live region outside an input group', () => {
+        document.body.innerHTML = '<div class="input-group"><input id="a"><span class="input-group-text">x</span></div><input id="b"><input id="c">';
+        card({ number: '#a', expiry: '#b', cvc: '#c' });
+        expect(document.querySelector('.input-group')!.nextElementSibling!.getAttribute('aria-live')).toBe('polite');
+    });
+
+    it('stays complete after deleting a 17th digit', () => {
+        const { number, group } = setup();
+        typeInto(number, VISA.slice(0, 15));
+        number.focus();
+        typeInto(number, '24');
+        backspace(number);
+        expect(group.number.value).toBe('4242 4242 4242 4242');
+        expect(group.number.isComplete()).toBe(true);
+        expect(group.number.isValid()).toBe(true);
     });
 
     it('goes back to the end of the previous field on Backspace in an empty one', () => {
@@ -245,6 +320,16 @@ describe('card group', () => {
         expect(events).toHaveBeenCalled();
         expect(expiry!.getAttribute('placeholder')).toBe('MM / YY');
         expect(document.querySelector('[aria-live]')!.textContent).toBe('Kartenmarke: American Express');
+        stop();
+    });
+
+    it('builds a data-attribute group once its last input arrives', async () => {
+        document.body.innerHTML = '<div data-mask3-card><input data-mask3-card="number"><input data-mask3-card="expiry"></div>';
+        const stop = autoMask();
+        const cvc = document.createElement('input');
+        cvc.dataset.mask3Card = 'cvc';
+        document.querySelector('div')!.append(cvc);
+        await vi.waitFor(() => expect(cvc.classList.contains('mask3-card-icon')).toBe(true));
         stop();
     });
 });

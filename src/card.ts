@@ -66,18 +66,23 @@ const text = (x: number, y: number, size: number, t: string, fill = '#fff', extr
     `<text x="${x}" y="${y}" font-size="${size}" font-family="system-ui,Arial,sans-serif" font-weight="700" text-anchor="middle" fill="${fill}"${extra}>${t}</text>`;
 // Simple badge-style marks in brand-like colours, not the brands' logos.
 const badge = (fill: string, t: string, size: number, extra = ''): string => `<rect width="32" height="20" rx="3" fill="${fill}"/>${text(16, 10 + size * 0.36, size, t, '#fff', extra)}`;
-const rings = (a: string, b: string): string => `<rect width="32" height="20" rx="3" fill="#1f2937"/><circle cx="12.5" cy="10" r="6" fill="${a}"/><circle cx="19.5" cy="10" r="6" fill="${b}" fill-opacity=".85"/>`;
+
+// Longest number per brand: the number field moves on only there, so 17 to 19 digit cards are not cut at 16.
+const MAX_DIGITS: Partial<Record<CardBrand, number>> = { amex: 15, diners: 14, visa: 16, mastercard: 16, troy: 16 };
+// A four-digit year from paste or autofill ("12/2030", "12 / 2030", "122030") becomes "12/30" before the mask reads it.
+const LONG_YEAR = /^\s*(\d{1,2})\s*\/?\s*20(\d\d)\s*$/;
+const groups = new WeakMap<HTMLInputElement, CardGroup>();
 
 const BRANDS: Record<CardBrand, [name: string, icon: string]> = {
     visa: ['Visa', badge('#1a1f71', 'VISA', 9, ' font-style="italic"')],
-    mastercard: ['Mastercard', rings('#eb001b', '#f79e1b')],
+    mastercard: ['Mastercard', badge('#c2410c', 'MC', 9)],
     amex: ['American Express', badge('#1f72cd', 'AMEX', 8)],
     troy: ['Troy', badge('#0f8f8f', 'troy', 10)],
     discover: ['Discover', badge('#d9480f', 'DISCOVER', 5.2)],
     unionpay: ['UnionPay', badge('#c8102e', 'UnionPay', 5.6)],
     jcb: ['JCB', badge('#0b6e3f', 'JCB', 9)],
     diners: ['Diners Club', badge('#0a5ea8', 'DINERS', 6)],
-    maestro: ['Maestro', rings('#e30613', '#0099df')],
+    maestro: ['Maestro', badge('#1d4ed8', 'Maestro', 6)],
 };
 
 // Neutral icons are drawn in the input's own text colour, so they follow light and dark schemes.
@@ -111,12 +116,13 @@ const caretToEnd = (el: HTMLInputElement): void => {
 export function card(options: CardOptions): CardGroup {
     const els = [pick(options.number, 'number'), pick(options.expiry, 'expiry'), pick(options.cvc, 'cvc')] as const;
     const [numEl, expEl, cvcEl] = els;
+    groups.get(numEl)?.destroy();
     const doc = numEl.ownerDocument;
     const locale = options.locale ?? defaultLocale();
     const cleanups: Array<() => void> = [];
-    const listen = <K extends keyof HTMLElementEventMap>(target: EventTarget, type: K, fn: (e: HTMLElementEventMap[K]) => void): void => {
-        target.addEventListener(type, fn as EventListener);
-        cleanups.push(() => target.removeEventListener(type, fn as EventListener));
+    const listen = <K extends keyof HTMLElementEventMap>(target: EventTarget, type: K, fn: (e: HTMLElementEventMap[K]) => void, capture = false): void => {
+        target.addEventListener(type, fn as EventListener, capture);
+        cleanups.push(() => target.removeEventListener(type, fn as EventListener, capture));
     };
     const handlers = new Map<keyof CardEvents, Set<(p: never) => void>>();
     const emit = <K extends keyof CardEvents>(name: K, payload: CardEvents[K]): void => {
@@ -138,7 +144,8 @@ export function card(options: CardOptions): CardGroup {
     live.id = `mask3-card-brand-${++uid}`;
     live.setAttribute('aria-live', 'polite');
     live.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0';
-    numEl.after(live);
+    // After an .input-group, not inside it, so Bootstrap's first and last child rules still see the input.
+    (numEl.closest('.input-group') ?? numEl).after(live);
     const describedBy = numEl.getAttribute('aria-describedby');
     numEl.setAttribute('aria-describedby', [describedBy, live.id].filter(Boolean).join(' '));
 
@@ -151,6 +158,16 @@ export function card(options: CardOptions): CardGroup {
             clearTimeout(timer);
             timer = setTimeout(() => (editing = null));
         });
+    // Capture, registered before mask3's own capture listener, so it runs first.
+    listen(
+        expEl,
+        'input',
+        () => {
+            const m = LONG_YEAR.exec(expEl.value);
+            if (m) expEl.value = `${m[1]!.padStart(2, '0')}/${m[2]}`;
+        },
+        true,
+    );
 
     const num = new Mask3(numEl, { mask: options.brands ? { mask: 'card', brands: options.brands } : 'card', locale });
     const exp = new Mask3(expEl, { mask: { mask: 'expiry', format: 'MM / YY' }, locale });
@@ -159,6 +176,8 @@ export function card(options: CardOptions): CardGroup {
 
     let brand: CardBrand | null = null;
     let cvcLength = 0;
+    // The code field's own accept during a brand change is handled by the number's accept.
+    let updating = false;
     const paint = (): void => {
         const color = getComputedStyle(numEl).color || '#6b7280';
         numEl.style.setProperty(VAR, svg(brand ? BRANDS[brand][1] : generic(color)));
@@ -185,18 +204,22 @@ export function card(options: CardOptions): CardGroup {
         const len = b === 'amex' ? 4 : b ? 3 : 0;
         if (len !== cvcLength) {
             cvcLength = len;
+            updating = true;
             cvc.update({ mask: len ? { mask: '9'.repeat(len), autocomplete: 'cc-csc', description: `Card security code: ${len} digits.` } : 'cvc' });
+            updating = false;
         }
         if (changed) emit('brand', b);
     };
 
     const onAccept = (i: number): void => {
+        if (updating) return;
         const m = masks[i]!;
         if (i === 0) setBrand((m.meta.brand as CardBrand | null) ?? null);
         const now = okOf(m);
         const el = els[i]!;
-        // Move on only after the user completed this field; never for code changes or invalid values.
-        if (now && !ok[i] && editing === el && i < 2 && doc.activeElement === el) caretToEnd(els[i + 1]!);
+        // Move on only after the user completed this field at its end; never for code changes, invalid values or numbers that may grow.
+        const full = i || num.unmaskedValue.length >= (MAX_DIGITS[brand!] ?? 19);
+        if (now && full && !ok[i] && editing === el && i < 2 && doc.activeElement === el && el.selectionStart === el.value.length) caretToEnd(els[i + 1]!);
         ok[i] = now;
         if (editing === el) editing = null;
         // A brand change re-validates the code (3 or 4 digits).
@@ -214,7 +237,7 @@ export function card(options: CardOptions): CardGroup {
     els.forEach((el, i) => {
         if (i)
             listen(el, 'keydown', (e) => {
-                if (e.key !== 'Backspace' || el.value !== '' || e.ctrlKey || e.metaKey || e.altKey) return;
+                if (e.key !== 'Backspace' || e.repeat || el.value !== '' || e.ctrlKey || e.metaKey || e.altKey) return;
                 e.preventDefault();
                 caretToEnd(els[i - 1]!);
             });
@@ -233,7 +256,7 @@ export function card(options: CardOptions): CardGroup {
         handlers.set('change', new Set([fn as (p: never) => void]));
     }
 
-    return {
+    const group: CardGroup = {
         number: num,
         expiry: exp,
         cvc,
@@ -271,8 +294,11 @@ export function card(options: CardOptions): CardGroup {
             if (describedBy === null) numEl.removeAttribute('aria-describedby');
             else numEl.setAttribute('aria-describedby', describedBy);
             added.forEach(([el, name]) => el.removeAttribute(name));
+            if (groups.get(numEl) === group) groups.delete(numEl);
         },
     };
+    groups.set(numEl, group);
+    return group;
 }
 
 export { CARD_MESSAGES };

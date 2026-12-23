@@ -186,16 +186,16 @@ group.destroy();
 ```
 
 - **Number**: the `card` preset (Luhn, brand-aware grouping). A brand badge sits inside the field on the right (a generic card while unknown): visa, mastercard, amex, troy, discover, unionpay, jcb, diners, maestro. The badge is a background, so screen readers skip it; the brand is announced once in a polite live region the input is described by ("Card brand: Visa", in en, tr, de, fr, es).
-- **Expiry**: the `expiry` preset shown as `03 / 31` with the placeholder `MM / YY` (unless the input has one). Forms still post `03/31`, what the preset posts on its own; `group.expiry.unmaskedValue` is `2031-03`. Past months are invalid.
+- **Expiry**: the `expiry` preset shown as `03 / 31` with the placeholder `MM / YY` (unless the input has one). A pasted or autofilled four-digit year (`12/2030`, `122030`) becomes `12 / 30`. A native form submit and `new FormData(form)` still post `03/31`, what the preset posts on its own; anything that reads the input directly (`input.value`, `group.expiry.value`, jQuery `serialize()`, hand-built AJAX) gets `03 / 31`, so strip the spaces there or send `group.value` / `group.expiry.unmaskedValue` (`2031-03`). Past months are invalid.
 - **Security code**: 4 digits for Amex (a card-front icon), 3 for every other brand (a card-back icon with "123"), 3 or 4 while the brand is unknown.
-- **Focus**: when the user completes a field with a valid value, focus moves on (number, expiry, code); Backspace in an empty field goes back to the end of the previous one. Values set from code and invalid pastes never move focus.
+- **Focus**: when the user completes a field with a valid value at its end, focus moves on (number, expiry, code). The number moves on only at the brand's longest length (Amex 15, Diners 14, Visa, Mastercard and Troy 16, others 19), so a 16-digit UnionPay or Maestro stays focused and the user tabs on; Backspace in an empty field goes back to the end of the previous one. Values set from code and invalid pastes never move focus.
 - Each input keeps its own native validity, so `required`, `checkValidity()` and `validateForm()` work as for any masked input.
 
-The icons are small inline SVGs drawn in brand-like colours (not the brands' logos) and set as data URIs; nothing is fetched. A strict Content Security Policy needs `img-src data:` for them. The icon sizes follow `--mask3-card-icon-width` (default `1.75em`); Bootstrap's `.is-invalid` icon takes the badge's place while a field is invalid.
+The icons are small inline SVGs: plain text badges in brand-like colours (not the brands' logos) and neutral card outlines, set as data URIs; nothing is fetched. A strict Content Security Policy needs `img-src data:` for them. The icon sizes follow `--mask3-card-icon-width` (default `1.75em`); Bootstrap's `.is-invalid` icon takes the badge's place while a field is invalid.
 
 ![The same card form with an American Express number grouped 4, 6 and 5 digits and an AMEX badge, the expiry 12 / 30, and a 4-digit security code 1234 with a card-front icon.](docs/images/card-group-amex.png)
 
-Without JavaScript setup, mark a wrapper and its three inputs; the global script (or `import '@ozankurt/mask3/auto'`) sets them up and loads the card module only when such a group is on the page:
+Without JavaScript setup, mark a wrapper and its three inputs; the global script (or `import '@ozankurt/mask3/auto'` together with `import '@ozankurt/mask3/css'` for the icons) sets them up and loads the card module only when such a group is on the page:
 
 ```html
 <div data-mask3-card data-mask3-card-brands="visa,mastercard" data-mask3-card-locale="tr">
